@@ -1,5 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createClient } from "@supabase/supabase-js";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 // RECUERDA: Usa EXPO_PUBLIC_ para tus variables de entorno en Expo
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;

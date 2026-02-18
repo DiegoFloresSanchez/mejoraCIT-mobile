@@ -24,6 +24,12 @@ export default function LoginScreen({ navigation }) {
     setLoading(false);
   };
 
+  // 2. Conexión para Invitado (Requerimiento FR1)
+  const handleGuestAccess = () => {
+    // Pasa directo al mapa sin validar sesión
+    navigation.navigate('Home'); 
+  };
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
