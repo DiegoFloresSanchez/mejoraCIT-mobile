@@ -11,26 +11,51 @@ export default function SignUpScreen({ navigation }) {
   const [loading, setLoading] = useState(false);
 
   const handleSignUp = async () => {
+    // 1. Validaciones locales (Front-end)
     if (!email || !password || !fullName) {
       Alert.alert("Error", "Todos los campos son obligatorios.");
       return;
     }
+    if (password.length < 6) {
+      Alert.alert("Seguridad", "La contraseña debe tener al menos 6 caracteres.");
+      return;
+    }
+
     setLoading(true);
     
-    // Registro en Supabase Auth + Metadatos para la tabla 'profiles'
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: fullName } }
-    });
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: fullName } }
+      });
 
-    if (error) {
-      Alert.alert("Error de registro", error.message);
-    } else {
-      Alert.alert("¡Registro exitoso!", "Revisa tu bandeja de entrada para confirmar tu cuenta.");
-      navigation.goBack();
+      if (error) {
+        // 2. Captura específica de "Usuario ya registrado"
+        // Supabase suele devolver 'User already registered' o códigos específicos
+        if (error.message.includes("already registered") || error.status === 422) {
+          Alert.alert("Aviso", "Este correo electrónico ya está registrado. Intenta iniciar sesión.");
+        } else {
+          Alert.alert("Error de registro", error.message);
+        }
+      } else {
+        // 3. Manejo de éxito
+        // Nota: Si data.user existe pero data.session es null, es que necesita confirmar correo
+        if (data?.user && data?.session === null) {
+          Alert.alert(
+            "¡Registro exitoso!", 
+            "Revisa tu bandeja de entrada para confirmar tu cuenta antes de iniciar sesión."
+          );
+        } else {
+          Alert.alert("¡Bienvenido!", "Tu cuenta ha sido creada exitosamente.");
+        }
+        navigation.goBack();
+      }
+    } catch (err) {
+      Alert.alert("Error", "Ocurrió un error inesperado al conectar con el servidor.");
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
