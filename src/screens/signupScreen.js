@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '../supabaseClient';
 
 export default function SignUpScreen({ navigation }) {
@@ -13,6 +13,10 @@ export default function SignUpScreen({ navigation }) {
   const handleSignUp = async () => {
     if (!email || !password || !fullName) {
       Alert.alert("Error", "Todos los campos son obligatorios.");
+      return;
+    }
+    if (password.length < 8) {
+      Alert.alert("Error", "La contraseña debe tener al menos 8 caracteres.");
       return;
     }
     setLoading(true);
