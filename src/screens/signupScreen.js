@@ -16,8 +16,8 @@ export default function SignUpScreen({ navigation }) {
       Alert.alert("Error", "Todos los campos son obligatorios.");
       return;
     }
-    if (password.length < 6) {
-      Alert.alert("Seguridad", "La contraseña debe tener al menos 6 caracteres.");
+    if (password.length < 8) {
+      Alert.alert("Error", "La contraseña debe tener al menos 8 caracteres.");
       return;
     }
 
