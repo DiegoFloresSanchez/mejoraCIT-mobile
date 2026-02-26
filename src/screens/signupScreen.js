@@ -20,10 +20,6 @@ export default function SignUpScreen({ navigation }) {
       Alert.alert("Error", "La contraseña debe tener al menos 8 caracteres.");
       return;
     }
-<<<<<<< HEAD
-=======
-
->>>>>>> validacion-usuario-contrasena
     setLoading(true);
     
     try {
@@ -47,7 +43,7 @@ export default function SignUpScreen({ navigation }) {
         if (data?.user && data?.session === null) {
           Alert.alert(
             "¡Registro exitoso!", 
-            "Revisa tu bandeja de entrada para confirmar tu cuenta antes de iniciar sesión."
+            "Tu cuenta ha sido creada.",
           );
         } else {
           Alert.alert("¡Bienvenido!", "Tu cuenta ha sido creada exitosamente.");

@@ -18,7 +18,7 @@ export default function LoginScreen({ navigation }) {
     setLoading(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     
-    if (error) Alert.alert("Error", "Credenciales inválidas. Correo o contraseña incorrectos.");
+    if (error) Alert.alert("Error", "Credenciales inválidas, intenta de nuevo.");
     else navigation.navigate('Home'); // Al entrar, se activa el listener de App.js
     
     setLoading(false);
