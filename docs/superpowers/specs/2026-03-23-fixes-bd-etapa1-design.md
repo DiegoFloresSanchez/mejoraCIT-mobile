@@ -44,7 +44,9 @@ FROM incidents
 WHERE downvotes <= 3;
 ```
 
-**Cambio en app:** Eliminar el `.filter(inc => (inc.downvotes || 0) <= 3)` en `homeScreen.js`.
+**Cambio en app:** Eliminar el `.filter(inc => (inc.downvotes || 0) <= 3)` en `homeScreen.js:127`.
+
+> **Nota:** `downvotes` debe incluirse en la vista porque la UI del panel de detalle lo muestra en el botón "Ya no (N)". Si se omite de la vista, el contador de downvotes aparecería como `undefined` en pantalla.
 
 ---
 
@@ -55,7 +57,14 @@ WHERE downvotes <= 3;
 **Solución en tres partes:**
 
 #### 2a. Eliminar la política existente
+
+El nombre exacto de la política fue confirmado via `pg_policies`:
+
 ```sql
+-- Verificación previa (confirmar nombre):
+-- SELECT policyname FROM pg_policies WHERE tablename = 'incidents' AND cmd = 'UPDATE';
+-- Resultado confirmado: "Admins pueden actualizar todo"
+
 DROP POLICY "Admins pueden actualizar todo" ON incidents;
 ```
 
@@ -69,7 +78,12 @@ WITH CHECK (auth.uid() = user_id);
 ```
 
 #### 2c. Función RPC `vote_incident` con SECURITY DEFINER
+
 La votación (upvotes/downvotes) necesita que usuarios anónimos y autenticados puedan incrementar contadores sin tener permiso UPDATE general sobre la tabla.
+
+`SECURITY DEFINER` hace que la función se ejecute con los permisos del creador (postgres), saltando RLS. Esto es intencional y necesario para que usuarios anónimos puedan votar. El riesgo operacional es que si el owner de la función cambia, la votación podría fallar — este comportamiento queda documentado aquí.
+
+El incremento `upvotes = upvotes + 1` en PostgreSQL es atómico a nivel de fila dentro de una transacción. No es necesario `SELECT FOR UPDATE` para este caso de uso.
 
 ```sql
 CREATE OR REPLACE FUNCTION vote_incident(
@@ -82,12 +96,18 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  IF vote_type NOT IN ('up', 'down') THEN
+    RAISE EXCEPTION 'vote_type inválido: %. Debe ser ''up'' o ''down''', vote_type;
+  END IF;
+
   IF vote_type = 'up' THEN
     UPDATE incidents SET upvotes = upvotes + 1 WHERE id = incident_id;
-  ELSIF vote_type = 'down' THEN
-    UPDATE incidents SET downvotes = downvotes + 1 WHERE id = incident_id;
   ELSE
-    RAISE EXCEPTION 'vote_type must be ''up'' or ''down''';
+    UPDATE incidents SET downvotes = downvotes + 1 WHERE id = incident_id;
+  END IF;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Incidente no encontrado: %', incident_id;
   END IF;
 END;
 $$;
@@ -96,21 +116,55 @@ $$;
 GRANT EXECUTE ON FUNCTION vote_incident(uuid, text) TO anon, authenticated;
 ```
 
-**Cambio en app (`homeScreen.js`):** Reemplazar la llamada `.update()` directa por `.rpc()`:
+**Cambio en app (`homeScreen.js`):** Reemplazar la lógica completa de `handleVote`:
 
 ```js
-// Antes:
-const { error } = await supabase
-  .from('incidents')
-  .update({ [column]: newValue })
-  .eq('id', id);
+// ANTES (líneas 58-90):
+const handleVote = async (id, currentCount, type) => {
+  ...
+  const column = type === 'up' ? 'upvotes' : 'downvotes';
+  const newValue = (currentCount || 0) + 1;
+  const { error } = await supabase
+    .from('incidents')
+    .update({ [column]: newValue })
+    .eq('id', id);
+  ...
+  setSelectedIncident({ ...selectedIncident, [column]: newValue });
+  fetchIncidents();
+};
 
-// Después:
-const { error } = await supabase
-  .rpc('vote_incident', { incident_id: id, vote_type: type });
+// DESPUÉS:
+const handleVote = async (id, type) => {
+  if (votedIds.includes(id)) {
+    return Alert.alert("Aviso", "Ya participaste en este reporte con esta cuenta/dispositivo.");
+  }
+
+  try {
+    const { error } = await supabase
+      .rpc('vote_incident', { incident_id: id, vote_type: type });
+
+    if (error) throw error;
+
+    const key = await getStorageKey();
+    const newVoted = [...votedIds, id];
+    setVotedIds(newVoted);
+    await AsyncStorage.setItem(key, JSON.stringify(newVoted));
+
+    // Actualización optimista: +1 local, fetchIncidents sincroniza el valor real
+    const column = type === 'up' ? 'upvotes' : 'downvotes';
+    setSelectedIncident(prev => ({ ...prev, [column]: (prev[column] || 0) + 1 }));
+
+    Alert.alert("¡Éxito!", "Voto sincronizado.");
+    fetchIncidents();
+  } catch (e) {
+    Alert.alert("Error", "No se pudo registrar el voto.");
+  }
+};
 ```
 
-La actualización local del estado (`setSelectedIncident`) ya no necesita calcular `newValue` manualmente — se hace un `fetchIncidents()` al terminar (ya existe).
+Los call sites en JSX también cambian: `handleVote(id, upvotes, 'up')` → `handleVote(id, 'up')` y `handleVote(id, downvotes, 'down')` → `handleVote(id, 'down')`.
+
+El RPC retorna `void` — la actualización optimista usa `+1` local y `fetchIncidents()` sincroniza el valor real del servidor.
 
 ---
 
@@ -146,7 +200,28 @@ CREATE OR REPLACE TRIGGER on_auth_user_created
   EXECUTE FUNCTION handle_new_user();
 ```
 
+**Backfill de usuarios existentes:** Hay 12 usuarios registrados antes de crear el trigger. Se deben insertar sus perfiles en la misma migración:
+
+```sql
+INSERT INTO public.profiles (id, full_name, role)
+SELECT
+  id,
+  raw_user_meta_data->>'full_name',
+  'user'
+FROM auth.users
+WHERE id NOT IN (SELECT id FROM public.profiles)
+ON CONFLICT (id) DO NOTHING;
+```
+
 **Cambio en app:** Ninguno. El registro ya envía `full_name` en `options.data` — el trigger lo captura desde `raw_user_meta_data`.
+
+**Verificación:** Tras la migración, ejecutar:
+```sql
+SELECT COUNT(*) FROM auth.users u
+LEFT JOIN profiles p ON p.id = u.id
+WHERE p.id IS NULL;
+-- Debe retornar 0
+```
 
 ---
 
@@ -182,22 +257,26 @@ Este archivo sirve como registro histórico. No requiere Supabase CLI para aplic
 
 ## Orden de aplicación
 
-1. Redefinir vista `public_incidents`
-2. Eliminar política UPDATE antigua
-3. Crear política UPDATE para dueño
-4. Crear función `vote_incident`
-5. Crear función + trigger `on_auth_user_created`
-6. Eliminar política duplicada en `profiles`
-7. Guardar migración en `supabase/migrations/`
-8. Actualizar `homeScreen.js`
+Los pasos 1-7 son una sola migración atómica que se aplica antes de tocar el código de la app.
+
+1. Redefinir vista `public_incidents` (con filtro y columna `downvotes`)
+2. Eliminar política UPDATE antigua en `incidents`
+3. Crear política UPDATE para dueño en `incidents`
+4. Crear función `vote_incident` + GRANT
+5. Crear función `handle_new_user` + trigger `on_auth_user_created`
+6. Backfill de usuarios existentes sin perfil
+7. Eliminar política duplicada en `profiles`
+8. Guardar `supabase/migrations/20260323000000_fixes_etapa1.sql`
+9. Actualizar `homeScreen.js` (después de que la migración esté aplicada)
 
 ---
 
 ## Criterios de éxito
 
-- [ ] Un usuario anónimo puede votar (via RPC) sin error
-- [ ] Un usuario autenticado no puede modificar `type` o `description` de un reporte ajeno
-- [ ] Al registrar un usuario nuevo, se crea automáticamente su perfil en `profiles`
-- [ ] La vista `public_incidents` no devuelve incidentes con `downvotes > 3`
-- [ ] El filtro en `homeScreen.js` está eliminado
-- [ ] Solo existe una política SELECT en `profiles`
+- [ ] `SELECT * FROM public_incidents WHERE downvotes > 3` devuelve 0 filas
+- [ ] `SELECT downvotes FROM public_incidents LIMIT 1` no devuelve `null` (columna expuesta)
+- [ ] `SELECT COUNT(*) FROM auth.users LEFT JOIN profiles ON auth.users.id = profiles.id WHERE profiles.id IS NULL` devuelve 0
+- [ ] `SELECT policyname FROM pg_policies WHERE tablename='incidents' AND cmd='UPDATE'` devuelve solo "Dueño puede editar su propio reporte"
+- [ ] `SELECT policyname FROM pg_policies WHERE tablename='profiles'` devuelve exactamente una política
+- [ ] Llamar `supabase.rpc('vote_incident', { incident_id: '<id>', vote_type: 'up' })` sin sesión no retorna error
+- [ ] El filtro `.filter(inc => ...)` ya no existe en `homeScreen.js`
