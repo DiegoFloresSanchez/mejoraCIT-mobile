@@ -1,46 +1,71 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { 
-  StyleSheet, View, ActivityIndicator, Alert, 
-  TouchableOpacity, Platform, Text 
-} from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
-import { Ionicons } from '@expo/vector-icons'; 
-import * as Location from 'expo-location'; 
+import { StyleSheet, View, ActivityIndicator, Alert, TouchableOpacity, Text } from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
+import { Feather } from '@expo/vector-icons';
+import * as Location from 'expo-location';
 import { useFocusEffect } from '@react-navigation/native';
-import AsyncStorage from '@react-native-async-storage/async-storage'; 
-import { supabase } from '../supabaseClient'; 
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { supabase } from '../supabaseClient';
 
+/* ── Category + severity metadata ────────────────────────────────── */
+const CAT = {
+  pothole:  { name: 'Bache',      icon: 'alert-triangle', color: '#EF4444' },
+  crime:    { name: 'Policía',    icon: 'shield',         color: '#3B82F6' },
+  garbage:  { name: 'Basura',     icon: 'trash-2',        color: '#6B7280' },
+  accident: { name: 'Accidente',  icon: 'alert-octagon',  color: '#F59E0B' },
+  lighting: { name: 'Luminaria',  icon: 'zap',            color: '#EAB308' },
+  other:    { name: 'Otro',       icon: 'alert-circle',   color: '#8B5CF6' },
+  flood:    { name: 'Inundación', icon: 'droplet',        color: '#60A5FA' },
+};
+
+const SEV = {
+  low:      { label: 'Bajo',    color: '#22C55E' },
+  medium:   { label: 'Medio',   color: '#F59E0B' },
+  high:     { label: 'Alto',    color: '#EF4444' },
+  critical: { label: 'Crítico', color: '#8B5CF6' },
+};
+
+/* ── Custom map marker ────────────────────────────────────────────── */
+const Pin = ({ type }) => {
+  const m = CAT[type] || CAT.other;
+  return (
+    <View style={[pin.dot, { backgroundColor: m.color }]}>
+      <Feather name={m.icon} size={11} color="#fff" />
+    </View>
+  );
+};
+const pin = StyleSheet.create({
+  dot: {
+    width: 34, height: 34, borderRadius: 17,
+    justifyContent: 'center', alignItems: 'center',
+    borderWidth: 2.5, borderColor: '#fff',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.45, shadowRadius: 6, elevation: 8,
+  },
+});
+
+/* ── Main screen ──────────────────────────────────────────────────── */
 export default function HomeScreen({ navigation }) {
-  const [incidents, setIncidents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [userLocation, setUserLocation] = useState(null);
+  const [incidents, setIncidents]             = useState([]);
+  const [loading, setLoading]                 = useState(true);
+  const [userLocation, setUserLocation]       = useState(null);
   const [selectedIncident, setSelectedIncident] = useState(null);
-  const [votedIds, setVotedIds] = useState([]);
-  
+  const [votedIds, setVotedIds]               = useState([]);
   const mapRef = useRef(null);
 
-  // 1. FUNCIÓN PARA OBTENER LA LLAVE CORRECTA SEGÚN LA SESIÓN
   const getStorageKey = async () => {
     const { data: { user } } = await supabase.auth.getUser();
-    // Si hay usuario, la llave es única por ID. Si no, es para el invitado.
     return user ? `@voted_user_${user.id}` : '@voted_guest';
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      fetchIncidents();
-      loadVotedIds();
-    }, [])
-  );
+  useFocusEffect(useCallback(() => { fetchIncidents(); loadVotedIds(); }, []));
 
   const loadVotedIds = async () => {
     try {
-      const key = await getStorageKey();
+      const key  = await getStorageKey();
       const saved = await AsyncStorage.getItem(key);
       setVotedIds(saved ? JSON.parse(saved) : []);
-    } catch (e) { 
-      console.error("Error cargando votos locales:", e); 
-    }
+    } catch (e) { console.error("Error cargando votos locales:", e); }
   };
 
   const fetchIncidents = async () => {
@@ -48,142 +73,204 @@ export default function HomeScreen({ navigation }) {
       const { data, error } = await supabase.from('public_incidents').select('*');
       if (error) throw error;
       setIncidents(data || []);
-    } catch (err) {
-      console.error("Error:", err.message);
-    } finally {
-      setLoading(false);
-    }
+    } catch (err) { console.error("Error:", err.message); }
+    finally { setLoading(false); }
   };
 
   const handleVote = async (id, type) => {
     if (votedIds.includes(id)) {
       return Alert.alert("Aviso", "Ya participaste en este reporte con esta cuenta/dispositivo.");
     }
-
     try {
       const { error } = await supabase.rpc('vote_incident', { incident_id: id, vote_type: type });
       if (error) throw error;
 
-      // Vote succeeded — update local state
       const key = await getStorageKey();
       const newVoted = [...votedIds, id];
       setVotedIds(newVoted);
-      try {
-        await AsyncStorage.setItem(key, JSON.stringify(newVoted));
-      } catch (storageErr) {
-        console.error("Error guardando voto local:", storageErr);
-        // Storage failure doesn't affect the successful vote
-      }
+      try { await AsyncStorage.setItem(key, JSON.stringify(newVoted)); }
+      catch (e) { console.error("Error guardando voto local:", e); }
 
-      // Actualización confirmada: +1 local inmediato, fetchIncidents sincroniza el valor real
-      const column = type === 'up' ? 'upvotes' : 'downvotes';
+      const col = type === 'up' ? 'upvotes' : 'downvotes';
       setSelectedIncident(prev =>
-        prev && prev.id === id
-          ? { ...prev, [column]: (prev[column] || 0) + 1 }
-          : prev
+        prev && prev.id === id ? { ...prev, [col]: (prev[col] || 0) + 1 } : prev
       );
-
       Alert.alert("¡Éxito!", "Voto sincronizado.");
       fetchIncidents();
-    } catch (e) {
-      Alert.alert("Error", "No se pudo registrar el voto.");
-    }
+    } catch { Alert.alert("Error", "No se pudo registrar el voto."); }
   };
 
   const goToMyLocation = async () => {
     try {
-      let { status } = await Location.requestForegroundPermissionsAsync();
+      const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') return;
-      let location = await Location.getCurrentPositionAsync({});
-      setUserLocation(location.coords);
+      const loc = await Location.getCurrentPositionAsync({});
+      setUserLocation(loc.coords);
       mapRef.current?.animateToRegion({
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
-        latitudeDelta: 0.01,
-        longitudeDelta: 0.01,
+        latitude: loc.coords.latitude, longitude: loc.coords.longitude,
+        latitudeDelta: 0.01, longitudeDelta: 0.01,
       }, 1000);
     } catch (e) { console.log(e); }
   };
 
   useEffect(() => { goToMyLocation(); }, []);
 
-  return (
-    <View style={styles.container}>
-      {loading && !userLocation ? (
-        <View style={styles.center}><ActivityIndicator size="large" color="#4A90E2" /></View>
-      ) : (
-        <MapView
-          ref={mapRef}
-          style={styles.map}
-          initialRegion={{
-            latitude: userLocation?.latitude || 19.0413,
-            longitude: userLocation?.longitude || -98.2062,
-            latitudeDelta: 0.05, longitudeDelta: 0.05,
-          }}
-          showsUserLocation={true}
-          onPress={() => setSelectedIncident(null)}
-        >
-          {incidents
-            .map((incident) => (
-              <Marker
-                key={incident.id}
-                coordinate={{ latitude: incident.lat, longitude: incident.lng }}
-                pinColor={incident.severity === 'high' ? 'red' : 'orange'}
-                onPress={(e) => { e.stopPropagation(); setSelectedIncident(incident); }}
-              />
-            ))}
-        </MapView>
-      )}
+  const sel     = selectedIncident;
+  const hasVote = sel ? votedIds.includes(sel.id) : false;
+  const catMeta = sel ? (CAT[sel.type] || CAT.other) : null;
+  const sevMeta = sel ? (SEV[sel.severity] || SEV.medium) : null;
 
-      {selectedIncident && (
-        <View style={styles.detailContainer}>
-          <Text style={styles.detailTitle}>{selectedIncident.type.toUpperCase()}</Text>
-          <Text style={styles.detailDescription}>{selectedIncident.description}</Text>
-          <View style={styles.voteRow}>
-            <TouchableOpacity 
-              style={[styles.voteButton, { backgroundColor: '#2ecc71' }, votedIds.includes(selectedIncident.id) && { opacity: 0.5 }]} 
-              onPress={() => handleVote(selectedIncident.id, 'up')}
-              disabled={votedIds.includes(selectedIncident.id)}
+  return (
+    <View style={s.root}>
+      {loading && !userLocation
+        ? <View style={s.center}><ActivityIndicator size="large" color="#FF6900" /></View>
+        : (
+          <MapView
+            ref={mapRef}
+            style={s.map}
+            initialRegion={{
+              latitude:  userLocation?.latitude  || 19.0413,
+              longitude: userLocation?.longitude || -98.2062,
+              latitudeDelta: 0.05, longitudeDelta: 0.05,
+            }}
+            showsUserLocation={true}
+            onPress={() => setSelectedIncident(null)}
+          >
+            {incidents.map(inc => (
+              <Marker
+                key={inc.id}
+                coordinate={{ latitude: inc.lat, longitude: inc.lng }}
+                tracksViewChanges={false}
+                onPress={e => { e.stopPropagation(); setSelectedIncident(inc); }}
+              >
+                <Pin type={inc.type} />
+              </Marker>
+            ))}
+          </MapView>
+        )
+      }
+
+      {/* ── Floating controls ── */}
+      <TouchableOpacity
+        style={[s.fab, sel && s.fabUp]}
+        onPress={() => navigation.navigate('Report', {
+          latitude:  userLocation?.latitude  || 19.04,
+          longitude: userLocation?.longitude || -98.2,
+        })}
+      >
+        <Feather name="plus" size={26} color="#fff" />
+      </TouchableOpacity>
+
+      <TouchableOpacity style={[s.locBtn, sel && s.locUp]} onPress={goToMyLocation}>
+        <Feather name="crosshair" size={18} color="#FF6900" />
+      </TouchableOpacity>
+
+      {/* ── Detail card ── */}
+      {sel && catMeta && (
+        <View style={s.card}>
+          {/* header */}
+          <View style={s.cardTop}>
+            <View style={[s.typePill, { backgroundColor: catMeta.color + '20' }]}>
+              <Feather name={catMeta.icon} size={12} color={catMeta.color} />
+              <Text style={[s.typeLabel, { color: catMeta.color }]}>{catMeta.name}</Text>
+            </View>
+            <View style={s.cardTopRight}>
+              {sevMeta && (
+                <View style={[s.sevPill, { backgroundColor: sevMeta.color + '20' }]}>
+                  <Text style={[s.sevLabel, { color: sevMeta.color }]}>{sevMeta.label}</Text>
+                </View>
+              )}
+              <TouchableOpacity onPress={() => setSelectedIncident(null)} style={s.closeBtn}>
+                <Feather name="x" size={16} color="#52526E" />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          <Text style={s.desc} numberOfLines={2}>{sel.description}</Text>
+
+          {/* divider */}
+          <View style={s.divider} />
+
+          {/* votes */}
+          <View style={s.voteRow}>
+            <TouchableOpacity
+              style={[s.voteBtn, s.upBtn, hasVote && s.voteDisabled]}
+              onPress={() => handleVote(sel.id, 'up')}
+              disabled={hasVote}
             >
-              <Ionicons name="thumbs-up" size={18} color="white" />
-              <Text style={styles.voteText}>Sigue ({selectedIncident.upvotes || 0})</Text>
+              <Feather name="thumbs-up" size={14} color={hasVote ? '#3A3A50' : '#22C55E'} />
+              <Text style={[s.voteLbl, { color: hasVote ? '#3A3A50' : '#22C55E' }]}>
+                Sigue · {sel.upvotes || 0}
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity 
-              style={[styles.voteButton, { backgroundColor: '#e74c3c' }, votedIds.includes(selectedIncident.id) && { opacity: 0.5 }]} 
-              onPress={() => handleVote(selectedIncident.id, 'down')}
-              disabled={votedIds.includes(selectedIncident.id)}
+
+            <TouchableOpacity
+              style={[s.voteBtn, s.downBtn, hasVote && s.voteDisabled]}
+              onPress={() => handleVote(sel.id, 'down')}
+              disabled={hasVote}
             >
-              <Ionicons name="trash" size={18} color="white" />
-              <Text style={styles.voteText}>Ya no ({selectedIncident.downvotes || 0})</Text>
+              <Feather name="thumbs-down" size={14} color={hasVote ? '#3A3A50' : '#EF4444'} />
+              <Text style={[s.voteLbl, { color: hasVote ? '#3A3A50' : '#EF4444' }]}>
+                Ya no · {sel.downvotes || 0}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
       )}
-
-      <TouchableOpacity 
-        style={[styles.fab, selectedIncident ? { bottom: 220 } : {}]} 
-        onPress={() => navigation.navigate('Report', { latitude: userLocation?.latitude || 19.04, longitude: userLocation?.longitude || -98.2 })}
-      >
-        <Ionicons name="add" size={40} color="white" />
-      </TouchableOpacity>
-
-      <TouchableOpacity style={[styles.locationButton, selectedIncident ? { bottom: 310 } : {}]} onPress={goToMyLocation}>
-        <Ionicons name="locate" size={30} color="#4A90E2" />
-      </TouchableOpacity>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  map: { width: '100%', height: '100%' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  fab: { position: 'absolute', bottom: 40, right: 20, backgroundColor: '#4A90E2', width: 70, height: 70, borderRadius: 35, justifyContent: 'center', alignItems: 'center', elevation: 8 },
-  locationButton: { position: 'absolute', bottom: 130, right: 25, backgroundColor: 'white', padding: 10, borderRadius: 50, elevation: 5 },
-  detailContainer: { position: 'absolute', bottom: 30, left: 15, right: 15, backgroundColor: 'white', borderRadius: 20, padding: 20, elevation: 10 },
-  detailTitle: { fontSize: 18, fontWeight: 'bold', color: '#2c3e50', marginBottom: 5 },
-  detailDescription: { fontSize: 14, color: '#7f8c8d', marginBottom: 15 },
-  voteRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  voteButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 10, borderRadius: 12, width: '48%' },
-  voteText: { color: 'white', fontWeight: 'bold', marginLeft: 8, fontSize: 13 }
+const s = StyleSheet.create({
+  root:   { flex: 1, backgroundColor: '#09090F' },
+  map:    { width: '100%', height: '100%' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#09090F' },
+
+  /* card */
+  card: {
+    position: 'absolute', bottom: 24, left: 14, right: 14,
+    backgroundColor: '#0E0E16',
+    borderRadius: 22, padding: 18,
+    borderWidth: 1, borderColor: '#1E1E2C',
+    shadowColor: '#000', shadowOffset: { width: 0, height: -8 }, shadowOpacity: 0.6, shadowRadius: 24,
+    elevation: 20,
+  },
+  cardTop:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  cardTopRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  typePill:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, gap: 5 },
+  typeLabel:    { fontSize: 12, fontWeight: '700' },
+  sevPill:      { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 10 },
+  sevLabel:     { fontSize: 10, fontWeight: '700' },
+  closeBtn:     { width: 28, height: 28, borderRadius: 8, backgroundColor: '#1A1A26', justifyContent: 'center', alignItems: 'center' },
+  desc:         { color: '#8888A0', fontSize: 14, lineHeight: 20, marginBottom: 14 },
+  divider:      { height: 1, backgroundColor: '#1A1A26', marginBottom: 14 },
+
+  voteRow:     { flexDirection: 'row', gap: 10 },
+  voteBtn:     { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: 12, borderWidth: 1, gap: 6 },
+  upBtn:       { borderColor: '#22C55E30', backgroundColor: '#22C55E0E' },
+  downBtn:     { borderColor: '#EF444430', backgroundColor: '#EF44440E' },
+  voteDisabled:{ opacity: 0.38 },
+  voteLbl:     { fontSize: 13, fontWeight: '700' },
+
+  /* fab */
+  fab: {
+    position: 'absolute', bottom: 38, right: 18,
+    width: 62, height: 62, borderRadius: 31,
+    backgroundColor: '#FF6900',
+    justifyContent: 'center', alignItems: 'center',
+    shadowColor: '#FF6900', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.55, shadowRadius: 16,
+    elevation: 16,
+  },
+  fabUp: { bottom: 210 },
+
+  locBtn: {
+    position: 'absolute', bottom: 120, right: 22,
+    width: 44, height: 44, borderRadius: 22,
+    backgroundColor: '#0E0E16',
+    justifyContent: 'center', alignItems: 'center',
+    borderWidth: 1, borderColor: '#1E1E2C',
+    shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.35, shadowRadius: 4,
+    elevation: 6,
+  },
+  locUp: { bottom: 290 },
 });
