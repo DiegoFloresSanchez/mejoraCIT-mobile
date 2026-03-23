@@ -61,19 +61,27 @@ export default function HomeScreen({ navigation }) {
     }
 
     try {
-      const { error } = await supabase
-        .rpc('vote_incident', { incident_id: id, vote_type: type });
-
+      const { error } = await supabase.rpc('vote_incident', { incident_id: id, vote_type: type });
       if (error) throw error;
 
+      // Vote succeeded — update local state
       const key = await getStorageKey();
       const newVoted = [...votedIds, id];
       setVotedIds(newVoted);
-      await AsyncStorage.setItem(key, JSON.stringify(newVoted));
+      try {
+        await AsyncStorage.setItem(key, JSON.stringify(newVoted));
+      } catch (storageErr) {
+        console.error("Error guardando voto local:", storageErr);
+        // Storage failure doesn't affect the successful vote
+      }
 
-      // Actualización optimista: +1 local, fetchIncidents sincroniza el valor real
+      // Actualización confirmada: +1 local inmediato, fetchIncidents sincroniza el valor real
       const column = type === 'up' ? 'upvotes' : 'downvotes';
-      setSelectedIncident(prev => ({ ...prev, [column]: (prev[column] || 0) + 1 }));
+      setSelectedIncident(prev =>
+        prev && prev.id === id
+          ? { ...prev, [column]: (prev[column] || 0) + 1 }
+          : prev
+      );
 
       Alert.alert("¡Éxito!", "Voto sincronizado.");
       fetchIncidents();
