@@ -55,37 +55,30 @@ export default function HomeScreen({ navigation }) {
     }
   };
 
-  const handleVote = async (id, currentCount, type) => {
-    // Verificamos en la lista filtrada por sesión
+  const handleVote = async (id, type) => {
     if (votedIds.includes(id)) {
       return Alert.alert("Aviso", "Ya participaste en este reporte con esta cuenta/dispositivo.");
     }
 
     try {
-      const column = type === 'up' ? 'upvotes' : 'downvotes';
-      const newValue = (currentCount || 0) + 1;
-
-      // Actualizamos en Supabase
       const { error } = await supabase
-        .from('incidents')
-        .update({ [column]: newValue })
-        .eq('id', id);
+        .rpc('vote_incident', { incident_id: id, vote_type: type });
 
       if (error) throw error;
 
-      // 2. GUARDADO DINÁMICO: Guardamos en la llave que corresponde
       const key = await getStorageKey();
       const newVoted = [...votedIds, id];
       setVotedIds(newVoted);
       await AsyncStorage.setItem(key, JSON.stringify(newVoted));
-      
-      // Actualizamos UI al instante
-      setSelectedIncident({ ...selectedIncident, [column]: newValue });
+
+      // Actualización optimista: +1 local, fetchIncidents sincroniza el valor real
+      const column = type === 'up' ? 'upvotes' : 'downvotes';
+      setSelectedIncident(prev => ({ ...prev, [column]: (prev[column] || 0) + 1 }));
 
       Alert.alert("¡Éxito!", "Voto sincronizado.");
       fetchIncidents();
-    } catch (e) { 
-      Alert.alert("Error", "No se pudo registrar el voto."); 
+    } catch (e) {
+      Alert.alert("Error", "No se pudo registrar el voto.");
     }
   };
 
@@ -123,7 +116,6 @@ export default function HomeScreen({ navigation }) {
           onPress={() => setSelectedIncident(null)}
         >
           {incidents
-            .filter(inc => (inc.downvotes || 0) <= 3) 
             .map((incident) => (
               <Marker
                 key={incident.id}
@@ -142,7 +134,7 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.voteRow}>
             <TouchableOpacity 
               style={[styles.voteButton, { backgroundColor: '#2ecc71' }, votedIds.includes(selectedIncident.id) && { opacity: 0.5 }]} 
-              onPress={() => handleVote(selectedIncident.id, selectedIncident.upvotes, 'up')}
+              onPress={() => handleVote(selectedIncident.id, 'up')}
               disabled={votedIds.includes(selectedIncident.id)}
             >
               <Ionicons name="thumbs-up" size={18} color="white" />
@@ -150,7 +142,7 @@ export default function HomeScreen({ navigation }) {
             </TouchableOpacity>
             <TouchableOpacity 
               style={[styles.voteButton, { backgroundColor: '#e74c3c' }, votedIds.includes(selectedIncident.id) && { opacity: 0.5 }]} 
-              onPress={() => handleVote(selectedIncident.id, selectedIncident.downvotes, 'down')}
+              onPress={() => handleVote(selectedIncident.id, 'down')}
               disabled={votedIds.includes(selectedIncident.id)}
             >
               <Ionicons name="trash" size={18} color="white" />
