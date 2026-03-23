@@ -7,6 +7,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
+    "plugins": [
+      ["expo-image-picker", {
+        "cameraPermission": "Permite acceder a la cámara para adjuntar fotos al reporte."
+      }]
+    ],
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
