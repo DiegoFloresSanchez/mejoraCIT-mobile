@@ -6,3 +6,5 @@ node_modules/
 
 # Allow .env (no secrets, just public API hostname)
 !.env
+.env.local
+.env.*.local
