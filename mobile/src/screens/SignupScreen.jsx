@@ -31,28 +31,34 @@ export default function SignupScreen() {
       <p className="text-sm text-[#52526E] mb-9">Registra reportes y sigue el estado de tus folios</p>
       {error && <p className="text-red-400 text-sm mb-4">{error}</p>}
 
-      <label className="block text-[10px] font-bold tracking-widest text-[#52526E] uppercase mb-2">Nombre completo</label>
+      <label htmlFor="signup-name" className="block text-[10px] font-bold tracking-widest text-[#52526E] uppercase mb-2">Nombre completo</label>
       <div className="flex items-center bg-[#111118] border border-[#222230] rounded-xl px-4 h-14 mb-4">
         {iconUser}
-        <input type="text" placeholder="Tu nombre" value={fullName} onChange={e => setFullName(e.target.value)}
+        <input id="signup-name" type="text" placeholder="Tu nombre" value={fullName} onChange={e => setFullName(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && handleSignup()}
+          autoComplete="name"
           className="flex-1 bg-transparent text-[#EDEDF0] text-base outline-none placeholder-[#3A3A50]" />
       </div>
 
-      <label className="block text-[10px] font-bold tracking-widest text-[#52526E] uppercase mb-2">Correo electrónico</label>
+      <label htmlFor="signup-email" className="block text-[10px] font-bold tracking-widest text-[#52526E] uppercase mb-2">Correo electrónico</label>
       <div className="flex items-center bg-[#111118] border border-[#222230] rounded-xl px-4 h-14 mb-4">
         {iconMail}
-        <input type="email" placeholder="tu@correo.com" value={email} onChange={e => setEmail(e.target.value)}
+        <input id="signup-email" type="email" placeholder="tu@correo.com" value={email} onChange={e => setEmail(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && handleSignup()}
           autoCapitalize="none"
+          autoComplete="email"
           className="flex-1 bg-transparent text-[#EDEDF0] text-base outline-none placeholder-[#3A3A50]" />
       </div>
 
-      <label className="block text-[10px] font-bold tracking-widest text-[#52526E] uppercase mb-2">Contraseña</label>
+      <label htmlFor="signup-password" className="block text-[10px] font-bold tracking-widest text-[#52526E] uppercase mb-2">Contraseña</label>
       <div className="flex items-center bg-[#111118] border border-[#222230] rounded-xl px-4 h-14 mb-8">
         {iconLock}
-        <input type={showPass ? 'text' : 'password'} placeholder="Mínimo 8 caracteres" value={password}
+        <input id="signup-password" type={showPass ? 'text' : 'password'} placeholder="Mínimo 8 caracteres" value={password}
           onChange={e => setPassword(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && handleSignup()}
+          autoComplete="new-password"
           className="flex-1 bg-transparent text-[#EDEDF0] text-base outline-none placeholder-[#3A3A50]" />
-        <button onClick={() => setShowPass(v => !v)} type="button" className="p-1 text-[#52526E]">
+        <button onClick={() => setShowPass(v => !v)} type="button" aria-label={showPass ? 'Ocultar contraseña' : 'Mostrar contraseña'} className="p-1 text-[#52526E]">
           {showPass
             ? <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
             : <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>

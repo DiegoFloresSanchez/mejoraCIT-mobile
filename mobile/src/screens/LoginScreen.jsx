@@ -15,7 +15,13 @@ export default function LoginScreen() {
     if (!email || !password) { setError('Ingresa correo y contraseña.'); return; }
     setLoading(true); setError('');
     try { await login(email, password); navigate('/'); }
-    catch { setError('Credenciales inválidas, intenta de nuevo.'); }
+    catch (err) {
+      if (err.code === 'ERR_NETWORK' || !err.response) {
+        setError('Sin conexión. Verifica tu red e intenta de nuevo.');
+      } else {
+        setError('Credenciales inválidas, intenta de nuevo.');
+      }
+    }
     finally { setLoading(false); }
   };
 
@@ -39,28 +45,30 @@ export default function LoginScreen() {
         <h2 className="text-xl font-bold text-[#EDEDF0] mb-6">Iniciar sesión</h2>
         {error && <p className="text-red-400 text-sm mb-4">{error}</p>}
 
-        <label className="block text-[10px] font-bold tracking-widest text-[#52526E] uppercase mb-2">Correo electrónico</label>
+        <label htmlFor="login-email" className="block text-[10px] font-bold tracking-widest text-[#52526E] uppercase mb-2">Correo electrónico</label>
         <div className="flex items-center bg-[#111118] border border-[#222230] rounded-xl px-4 h-14 mb-4">
           <svg className="w-4 h-4 text-[#52526E] mr-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
           </svg>
-          <input type="email" placeholder="tu@correo.com" value={email}
+          <input id="login-email" type="email" placeholder="tu@correo.com" value={email}
             onChange={e => setEmail(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleLogin()}
             autoCapitalize="none"
+            autoComplete="email"
             className="flex-1 bg-transparent text-[#EDEDF0] text-base outline-none placeholder-[#3A3A50]" />
         </div>
 
-        <label className="block text-[10px] font-bold tracking-widest text-[#52526E] uppercase mb-2">Contraseña</label>
+        <label htmlFor="login-password" className="block text-[10px] font-bold tracking-widest text-[#52526E] uppercase mb-2">Contraseña</label>
         <div className="flex items-center bg-[#111118] border border-[#222230] rounded-xl px-4 h-14 mb-6">
           <svg className="w-4 h-4 text-[#52526E] mr-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
           </svg>
-          <input type={showPass ? 'text' : 'password'} placeholder="Tu contraseña" value={password}
+          <input id="login-password" type={showPass ? 'text' : 'password'} placeholder="Tu contraseña" value={password}
             onChange={e => setPassword(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleLogin()}
+            autoComplete="current-password"
             className="flex-1 bg-transparent text-[#EDEDF0] text-base outline-none placeholder-[#3A3A50]" />
-          <button onClick={() => setShowPass(v => !v)} type="button" className="p-1 text-[#52526E]">
+          <button onClick={() => setShowPass(v => !v)} type="button" aria-label={showPass ? 'Ocultar contraseña' : 'Mostrar contraseña'} className="p-1 text-[#52526E]">
             {showPass
               ? <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
               : <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
