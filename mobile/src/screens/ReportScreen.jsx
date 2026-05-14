@@ -3,6 +3,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { createIncident } from '../api/incidents';
 import { uploadPhoto } from '../api/storage';
 
+// 'other' and 'flood' are valid backend types but intentionally not offered in the mobile UI.
+// They can appear on the map (from admin entries) but citizens cannot create them here.
 const CATEGORIES = [
   { id: 'pothole',  name: 'Bache',      color: '#EF4444', desc: 'Daño en vialidad o acera',       icon: '⚠️' },
   { id: 'crime',    name: 'Policía',    color: '#3B82F6', desc: 'Situación de seguridad pública',  icon: '🛡️' },
@@ -10,6 +12,17 @@ const CATEGORIES = [
   { id: 'accident', name: 'Accidente',  color: '#F59E0B', desc: 'Accidente de tráfico',            icon: '🚨' },
   { id: 'lighting', name: 'Luminaria',  color: '#EAB308', desc: 'Falla de alumbrado público',      icon: '⚡' },
 ];
+
+function BackBtn({ label, onClick }) {
+  return (
+    <button onClick={onClick} type="button" className="flex items-center gap-2 text-[#52526E] text-sm mb-6">
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6"/>
+      </svg>
+      {label}
+    </button>
+  );
+}
 
 export default function ReportScreen() {
   const navigate         = useNavigate();
@@ -22,6 +35,7 @@ export default function ReportScreen() {
   const [photoPreview, setPreview]= useState(null);
   const [loading, setLoading]     = useState(false);
   const [error, setError]         = useState('');
+  const usingFallbackLocation = !state?.lat;
 
   const handlePhotoChange = (e) => {
     const file = e.target.files?.[0];
@@ -48,13 +62,6 @@ export default function ReportScreen() {
       <span className="w-10 h-10 border-4 border-[#FF6900] border-t-transparent rounded-full animate-spin" />
       <p className="text-[#52526E] text-sm">Enviando reporte...</p>
     </div>
-  );
-
-  const BackBtn = ({ label, onClick }) => (
-    <button onClick={onClick} type="button" className="flex items-center gap-2 text-[#52526E] text-sm mb-6">
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6"/></svg>
-      {label}
-    </button>
   );
 
   /* ── Step 1: Category selector ── */
@@ -98,6 +105,14 @@ export default function ReportScreen() {
       </div>
 
       {/* Location */}
+      {usingFallbackLocation && (
+        <div className="flex items-start gap-2 bg-[#1C1A0E] border border-[#3A2E00] rounded-xl px-3 py-2 mb-3">
+          <svg className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          </svg>
+          <p className="text-[#F59E0B] text-xs leading-4">Ubicación no disponible. El reporte se registrará en el centro de Puebla.</p>
+        </div>
+      )}
       <div className="flex items-center gap-2 mb-5">
         <svg className="w-3.5 h-3.5 text-[#52526E]" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
@@ -114,7 +129,7 @@ export default function ReportScreen() {
           <label className="flex items-center justify-center gap-2 text-[#52526E] text-sm font-semibold py-2 cursor-pointer mb-4">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
             Cambiar foto
-            <input type="file" accept="image/*" capture="environment" onChange={handlePhotoChange} className="hidden" aria-label="Cambiar fotografía" />
+            <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" aria-label="Cambiar fotografía" />
           </label>
         </>
       ) : (
@@ -125,7 +140,7 @@ export default function ReportScreen() {
           </svg>
           <p className="text-[#3A3A50] font-bold text-sm">Agregar foto</p>
           <p className="text-[#2A2A38] text-xs mt-1">Opcional · Cámara o galería</p>
-          <input type="file" accept="image/*" capture="environment" onChange={handlePhotoChange} className="hidden" aria-label="Agregar fotografía del incidente" />
+          <input type="file" accept="image/*" onChange={handlePhotoChange} className="hidden" aria-label="Agregar fotografía del incidente" />
         </label>
       )}
 
