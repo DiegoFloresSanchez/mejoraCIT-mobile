@@ -1,0 +1,8 @@
+# Build output
+dist/
+
+# Dependencies
+node_modules/
+
+# Allow .env (no secrets, just public API hostname)
+!.env
