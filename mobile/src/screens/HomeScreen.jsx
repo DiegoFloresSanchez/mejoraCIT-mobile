@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
@@ -22,12 +22,18 @@ const SEV = {
   critical: { label: 'Crítico', color: '#8B5CF6' },
 };
 
-const makeIcon = (color) => L.divIcon({
-  html: `<div style="width:32px;height:32px;border-radius:50%;background:${color};border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.5)"></div>`,
-  className: '',
-  iconSize: [32, 32],
-  iconAnchor: [16, 16],
-});
+const _iconCache = {};
+const makeIcon = (color) => {
+  if (!_iconCache[color]) {
+    _iconCache[color] = L.divIcon({
+      html: `<div style="width:32px;height:32px;border-radius:50%;background:${color};border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.5)"></div>`,
+      className: '',
+      iconSize: [32, 32],
+      iconAnchor: [16, 16],
+    });
+  }
+  return _iconCache[color];
+};
 
 function MapClickHandler({ onMapClick }) {
   useMapEvents({ click: onMapClick });
@@ -39,21 +45,30 @@ export default function HomeScreen() {
   const { user, logout } = useAuth();
   const [incidents, setIncidents] = useState([]);
   const [selected, setSelected]   = useState(null);
-  const [mapRef, setMapRef]       = useState(null);
+  const mapRef = useRef(null);
   const [votedIds, setVotedIds]   = useState(() => {
     try { return JSON.parse(localStorage.getItem('votedIds') || '[]'); } catch { return []; }
   });
 
+  // Fetch incidents once on mount
   useEffect(() => {
     listIncidents().then(setIncidents).catch(console.error);
+  }, []);
+
+  // Fly to user location once when component mounts
+  useEffect(() => {
+    let mounted = true;
     navigator.geolocation?.getCurrentPosition(pos => {
-      mapRef?.flyTo([pos.coords.latitude, pos.coords.longitude], 15, { duration: 1 });
+      if (mounted) {
+        mapRef.current?.flyTo([pos.coords.latitude, pos.coords.longitude], 15, { duration: 1 });
+      }
     });
-  }, [mapRef]);
+    return () => { mounted = false; };
+  }, []);
 
   const flyToUser = () => {
     navigator.geolocation?.getCurrentPosition(pos => {
-      mapRef?.flyTo([pos.coords.latitude, pos.coords.longitude], 15, { duration: 1 });
+      mapRef.current?.flyTo([pos.coords.latitude, pos.coords.longitude], 15, { duration: 1 });
     });
   };
 
@@ -81,7 +96,7 @@ export default function HomeScreen() {
         zoom={13}
         style={{ height: '100%', width: '100%' }}
         zoomControl={false}
-        ref={setMapRef}
+        ref={mapRef}
       >
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
