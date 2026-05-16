@@ -8,6 +8,7 @@ import { listIncidents, voteIncident } from '../api/incidents';
 import { useAuth } from '../context/AuthContext';
 import IncidentCard from '../components/IncidentCard';
 import ReportSheet  from '../components/ReportSheet';
+import usePWAInstall from '../hooks/usePWAInstall';
 
 const CAT = {
   pothole:  { name: 'Bache',      color: '#EF4444' },
@@ -108,6 +109,7 @@ export default function HomeScreen() {
   const [activeFilters, setActiveFilters] = useState(
     () => new Set(['pothole', 'crime', 'garbage', 'accident', 'lighting', 'other', 'flood'])
   );
+  const { showBanner: showInstallBanner, install: installPWA, dismiss: dismissInstall } = usePWAInstall();
 
   useEffect(() => {
     listIncidents().then(setIncidents).catch(console.error);
@@ -265,6 +267,32 @@ export default function HomeScreen() {
                 </button>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* PWA install banner */}
+      {showInstallBanner && !sheetOpen && !selected && !pickingLocation && (
+        <div className="absolute bottom-[13.5rem] left-3 right-3 z-[1000] flex items-center gap-3 bg-[#0E0E16] border border-[#1E1E2C] rounded-2xl px-4 py-3 shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
+          <div className="w-10 h-10 rounded-xl bg-[#FF6900]/10 flex items-center justify-center shrink-0">
+            <svg className="w-5 h-5 text-[#FF6900]" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+            </svg>
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-[#EDEDF0] text-sm font-bold leading-tight">Instalar MejoraCIT</p>
+            <p className="text-[#52526E] text-xs">Acceso rápido desde tu pantalla de inicio</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button onClick={installPWA} type="button"
+              className="bg-[#FF6900] text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-[0_4px_12px_rgba(255,105,0,0.3)]">
+              Instalar
+            </button>
+            <button onClick={dismissInstall} type="button" aria-label="Descartar">
+              <svg className="w-4 h-4 text-[#3A3A50]" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" d="M6 18 18 6M6 6l12 12"/>
+              </svg>
+            </button>
           </div>
         </div>
       )}
