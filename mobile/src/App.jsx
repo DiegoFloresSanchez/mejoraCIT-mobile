@@ -6,6 +6,7 @@ import SignupScreen    from './screens/SignupScreen';
 import HomeScreen      from './screens/HomeScreen';
 import ReportScreen    from './screens/ReportScreen';
 import MyReportsScreen from './screens/MyReportsScreen';
+import StatsScreen     from './screens/StatsScreen';
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="/signup"    element={<SignupScreen />} />
           <Route path="/report"      element={<ReportScreen />} />
           <Route path="/my-reports" element={<MyReportsScreen />} />
+          <Route path="/stats"     element={<StatsScreen />} />
           <Route path="*"          element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

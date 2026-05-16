@@ -8,3 +8,4 @@ export const listComments     = (id)       => client.get(`/incidents/${id}/comme
 export const addComment       = (id, body) => client.post(`/incidents/${id}/comments`, { body }).then(r => r.data);
 export const updateIncident   = (id, data) => client.patch(`/incidents/${id}`, data).then(r => r.data);
 export const deleteIncident   = (id)       => client.delete(`/incidents/${id}`).then(r => r.data);
+export const fetchStats       = ()         => client.get('/stats').then(r => r.data);
