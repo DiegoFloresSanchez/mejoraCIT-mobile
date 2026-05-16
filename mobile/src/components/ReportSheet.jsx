@@ -19,8 +19,10 @@ export default function ReportSheet({ isOpen, onClose, lat, lng, onPickLocation 
   const [preview, setPreview]   = useState(null);
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState('');
+  const [severity, setSeverity] = useState('medium');
+  const [description, setDescription] = useState('');
 
-  const reset = () => { setStep(1); setCategory(null); setPhoto(null); setPreview(null); setError(''); setLoading(false); };
+  const reset = () => { setStep(1); setCategory(null); setPhoto(null); setPreview(null); setError(''); setLoading(false); setSeverity('medium'); setDescription(''); };
 
   const handleClose = () => { reset(); onClose(); };
 
@@ -36,7 +38,7 @@ export default function ReportSheet({ isOpen, onClose, lat, lng, onPickLocation 
     try {
       let media_urls = [];
       if (photoFile) media_urls = [await uploadPhoto(photoFile)];
-      const result = await createIncident({ type: category.id, lat, lng, media_urls });
+      const result = await createIncident({ type: category.id, severity, description: description.trim() || undefined, lat, lng, media_urls });
       toast.success(`¡Listo! Folio: ${result.tracking_id}`, { duration: 5000 });
       handleClose();
     } catch (err) {
@@ -125,6 +127,24 @@ export default function ReportSheet({ isOpen, onClose, lat, lng, onPickLocation 
               </div>
             </div>
 
+            {/* Severity */}
+            <p className="text-[10px] font-bold tracking-widest text-[#3A3A50] uppercase mb-2">Severidad</p>
+            <div className="flex gap-2 mb-4">
+              {[
+                { id: 'low',    label: 'Bajo',  color: '#22C55E' },
+                { id: 'medium', label: 'Medio', color: '#F59E0B' },
+                { id: 'high',   label: 'Alto',  color: '#EF4444' },
+              ].map(s => (
+                <button key={s.id} type="button" onClick={() => setSeverity(s.id)}
+                  className="flex-1 py-2.5 rounded-xl border text-xs font-bold transition-colors"
+                  style={severity === s.id
+                    ? { backgroundColor: s.color + '20', borderColor: s.color, color: s.color }
+                    : { backgroundColor: 'transparent', borderColor: '#1E1E2C', color: '#52526E' }}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
             {/* Location */}
             <div className="flex items-center justify-between mb-4 bg-[#09090F] border border-[#1A1A26] rounded-xl px-3 py-2.5">
               <div className="flex items-center gap-2">
@@ -146,6 +166,18 @@ export default function ReportSheet({ isOpen, onClose, lat, lng, onPickLocation 
                 ⚠ No se detectó tu GPS. Toca "Cambiar" para fijar la ubicación en el mapa.
               </p>
             )}
+
+            {/* Description */}
+            <p className="text-[10px] font-bold tracking-widest text-[#3A3A50] uppercase mb-2">Descripción (opcional)</p>
+            <textarea
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+              maxLength={300}
+              rows={3}
+              placeholder="¿Qué está pasando exactamente?"
+              className="w-full bg-[#09090F] border border-[#1A1A26] rounded-xl px-3 py-2.5 text-sm text-[#EDEDF0] placeholder-[#3A3A50] resize-none mb-1 focus:outline-none focus:border-[#FF6900]"
+            />
+            <p className="text-[#3A3A50] text-[10px] text-right mb-4">{description.length}/300</p>
 
             {/* Photo */}
             <p className="text-[10px] font-bold tracking-widest text-[#3A3A50] uppercase mb-2">Fotografía (opcional)</p>
