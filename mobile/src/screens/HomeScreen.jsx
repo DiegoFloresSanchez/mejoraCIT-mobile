@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import toast from 'react-hot-toast';
 import { listIncidents, voteIncident } from '../api/incidents';
 import { useAuth } from '../context/AuthContext';
 import IncidentCard from '../components/IncidentCard';
+import ReportSheet  from '../components/ReportSheet';
 
 const CAT = {
   pothole:  { name: 'Bache',      color: '#EF4444' },
@@ -30,41 +31,59 @@ const makeIcon = (color) => {
   return _iconCache[color];
 };
 
-function MapClickHandler({ onMapClick }) {
-  useMapEvents({ click: onMapClick });
+// pickingLocation: when true, next map click sets the report pin
+function MapClickHandler({ onMapClick, onPickPin, pickingLocation }) {
+  useMapEvents({
+    click: (e) => {
+      if (pickingLocation) {
+        onPickPin(e.latlng.lat, e.latlng.lng);
+      } else {
+        onMapClick();
+      }
+    },
+  });
   return null;
 }
 
+// Temporary pin marker shown while picking location
+const PIN_ICON = L.divIcon({
+  html: `<div style="width:28px;height:28px;border-radius:50% 50% 50% 0;background:#FF6900;border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.5);transform:rotate(-45deg)"></div>`,
+  className: '',
+  iconSize: [28, 28],
+  iconAnchor: [14, 28],
+});
+
 export default function HomeScreen() {
-  const navigate = useNavigate();
+  const navigate  = useNavigate();
   const { user, logout } = useAuth();
   const [incidents, setIncidents] = useState([]);
   const [selected, setSelected]   = useState(null);
   const mapRef = useRef(null);
-  const [votedIds, setVotedIds]   = useState(() => {
+  const [votedIds, setVotedIds] = useState(() => {
     try { return JSON.parse(localStorage.getItem('votedIds') || '[]'); } catch { return []; }
   });
   const [bannerDismissed, setBannerDismissed] = useState(
     () => sessionStorage.getItem('bannerDismissed') === '1'
   );
 
-  // Fetch incidents once on mount
+  // Report sheet state
+  const [sheetOpen, setSheetOpen]             = useState(false);
+  const [reportLat, setReportLat]             = useState(null);
+  const [reportLng, setReportLng]             = useState(null);
+  const [pickingLocation, setPickingLocation] = useState(false);
+
   useEffect(() => {
     listIncidents().then(setIncidents).catch(console.error);
   }, []);
 
-  // Fly to user location once when component mounts
   useEffect(() => {
     let mounted = true;
     navigator.geolocation?.getCurrentPosition(pos => {
-      if (mounted) {
-        mapRef.current?.flyTo([pos.coords.latitude, pos.coords.longitude], 15, { duration: 1 });
-      }
+      if (mounted) mapRef.current?.flyTo([pos.coords.latitude, pos.coords.longitude], 15, { duration: 1 });
     });
     return () => { mounted = false; };
   }, []);
 
-  // SSE auto-refresh map when new incidents arrive
   useEffect(() => {
     const BASE = import.meta.env.VITE_API_BASE ?? '';
     const es = new EventSource(`${BASE}/api/sse`);
@@ -79,11 +98,17 @@ export default function HomeScreen() {
     });
   };
 
+  const openSheet = () => {
+    navigator.geolocation?.getCurrentPosition(
+      pos => { setReportLat(pos.coords.latitude); setReportLng(pos.coords.longitude); },
+      ()  => { setReportLat(19.0413); setReportLng(-98.2062); }
+    );
+    setSheetOpen(true);
+    setSelected(null);
+  };
+
   const handleVote = async (id, voteType) => {
-    if (votedIds.includes(id)) {
-      toast('Ya participaste en este reporte.', { icon: '👋' });
-      return;
-    }
+    if (votedIds.includes(id)) { toast('Ya participaste en este reporte.', { icon: '👋' }); return; }
     try {
       const updated = await voteIncident(id, voteType);
       const next = [...votedIds, id];
@@ -98,6 +123,20 @@ export default function HomeScreen() {
   };
 
   const hasVoted = selected ? votedIds.includes(selected.id) : false;
+
+  // When user taps "Cambiar" in the sheet, enter picking mode
+  const handlePickLocation = () => {
+    setPickingLocation(true);
+    setSheetOpen(false); // hide sheet temporarily
+    toast('Toca el mapa para ubicar el reporte', { icon: '📍', duration: 4000 });
+  };
+
+  const handlePinPicked = (lat, lng) => {
+    setReportLat(lat);
+    setReportLng(lng);
+    setPickingLocation(false);
+    setSheetOpen(true);
+  };
 
   return (
     <div className="relative w-full h-screen bg-[#09090F]">
@@ -114,15 +153,23 @@ export default function HomeScreen() {
           subdomains="abcd"
           maxZoom={19}
         />
-        <MapClickHandler onMapClick={() => setSelected(null)} />
+        <MapClickHandler
+          onMapClick={() => setSelected(null)}
+          onPickPin={handlePinPicked}
+          pickingLocation={pickingLocation}
+        />
         {incidents.map(inc => (
           <Marker
             key={inc.id}
             position={[inc.lat, inc.lng]}
             icon={makeIcon((CAT[inc.type] || CAT.other).color)}
-            eventHandlers={{ click: (e) => { e.originalEvent.stopPropagation(); setSelected(inc); } }}
+            eventHandlers={{ click: (e) => { e.originalEvent.stopPropagation(); if (!pickingLocation) setSelected(inc); } }}
           />
         ))}
+        {/* Pin shown while picking report location */}
+        {pickingLocation && reportLat && (
+          <Marker position={[reportLat, reportLng]} icon={PIN_ICON} />
+        )}
       </MapContainer>
 
       {/* Guest banner */}
@@ -139,25 +186,39 @@ export default function HomeScreen() {
         </div>
       )}
 
-      {/* FAB + */}
-      <button
-        onClick={() => navigate('/report')}
-        className={`absolute right-4 z-[1000] w-16 h-16 rounded-full bg-[#FF6900] flex items-center justify-center shadow-[0_8px_24px_rgba(255,105,0,0.55)] active:scale-95 transition-transform ${selected ? 'bottom-72' : 'bottom-10'}`}
-        aria-label="Nuevo reporte"
-      >
-        <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
-        </svg>
-      </button>
+      {/* Picking-location hint strip */}
+      {pickingLocation && (
+        <div className="absolute bottom-10 left-3 right-3 z-[1000] flex items-center gap-3 bg-[#FF6900] rounded-2xl px-4 py-3 shadow-[0_8px_24px_rgba(255,105,0,0.4)]">
+          <svg className="w-5 h-5 text-white shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z"/></svg>
+          <span className="text-white text-sm font-bold flex-1">Toca el mapa para ubicar el reporte</span>
+          <button onClick={() => { setPickingLocation(false); setSheetOpen(true); }}
+            className="text-white/70 text-xs font-semibold" type="button">Cancelar</button>
+        </div>
+      )}
+
+      {/* FAB */}
+      {!pickingLocation && (
+        <button
+          onClick={openSheet}
+          className={`absolute right-4 z-[1000] w-16 h-16 rounded-full bg-[#FF6900] flex items-center justify-center shadow-[0_8px_24px_rgba(255,105,0,0.55)] active:scale-95 transition-transform ${selected ? 'bottom-72' : 'bottom-10'}`}
+          aria-label="Nuevo reporte"
+        >
+          <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+          </svg>
+        </button>
+      )}
 
       {/* Locate button */}
-      <button onClick={flyToUser} aria-label="Mi ubicación"
-        className={`absolute right-5 z-[1000] w-11 h-11 rounded-full bg-[#0E0E16] border border-[#1E1E2C] flex items-center justify-center shadow-md ${selected ? 'bottom-[22rem]' : 'bottom-[7rem]'}`}
-      >
-        <svg className="w-5 h-5 text-[#FF6900]" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
-        </svg>
-      </button>
+      {!pickingLocation && (
+        <button onClick={flyToUser} aria-label="Mi ubicación"
+          className={`absolute right-5 z-[1000] w-11 h-11 rounded-full bg-[#0E0E16] border border-[#1E1E2C] flex items-center justify-center shadow-md ${selected ? 'bottom-[22rem]' : 'bottom-[7rem]'}`}
+        >
+          <svg className="w-5 h-5 text-[#FF6900]" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+          </svg>
+        </button>
+      )}
 
       {/* Auth button */}
       <div className="absolute top-4 right-4 z-[1000]">
@@ -167,11 +228,21 @@ export default function HomeScreen() {
         }
       </div>
 
-      <IncidentCard
-        incident={selected}
-        hasVoted={hasVoted}
-        onVote={handleVote}
-        onClose={() => setSelected(null)}
+      {!sheetOpen && !pickingLocation && (
+        <IncidentCard
+          incident={selected}
+          hasVoted={hasVoted}
+          onVote={handleVote}
+          onClose={() => setSelected(null)}
+        />
+      )}
+
+      <ReportSheet
+        isOpen={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        lat={reportLat}
+        lng={reportLng}
+        onPickLocation={handlePickLocation}
       />
     </div>
   );
