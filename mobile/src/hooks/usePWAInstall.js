@@ -7,6 +7,7 @@ export default function usePWAInstall() {
   useEffect(() => {
     if (localStorage.getItem('pwa_dismissed') === '1') return;
 
+    // Count every page load (not only installable visits) — determines when to show banner
     const visits = parseInt(localStorage.getItem('pwa_visits') || '0', 10) + 1;
     localStorage.setItem('pwa_visits', String(visits));
 
@@ -23,9 +24,10 @@ export default function usePWAInstall() {
   const install = async () => {
     if (!deferredPrompt) return;
     deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
+    const { outcome } = await deferredPrompt.userChoice;
     setDeferredPrompt(null);
     setShowBanner(false);
+    if (outcome === 'dismissed') localStorage.setItem('pwa_dismissed', '1');
   };
 
   const dismiss = () => {

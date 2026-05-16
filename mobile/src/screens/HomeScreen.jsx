@@ -279,7 +279,7 @@ export default function HomeScreen() {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-[#EDEDF0] text-sm font-bold leading-tight">Instalar MejoraCIT</p>
-            <p className="text-[#52526E] text-xs">para acceso rápido desde tu inicio</p>
+            <p className="text-[#52526E] text-xs">Acceso rápido desde tu pantalla de inicio</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button onClick={installPWA} type="button"
