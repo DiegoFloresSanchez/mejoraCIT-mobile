@@ -37,9 +37,6 @@ export default function ReportSheet({ isOpen, onClose, lat, lng, onPickLocation 
   const handleSubmit = async () => {
     setLoading(true); setError('');
     try {
-      let media_urls = [];
-      if (photoFile) media_urls = [await uploadPhoto(photoFile)];
-
       if (!navigator.onLine) {
         const token = localStorage.getItem('token') ?? sessionStorage.getItem('token');
         const outbox = (await idbGet('report-outbox')) ?? [];
@@ -51,7 +48,7 @@ export default function ReportSheet({ isOpen, onClose, lat, lng, onPickLocation 
           description: description.trim() || undefined,
           lat,
           lng,
-          media_urls,
+          media_urls: [],
         });
         await idbSet('report-outbox', outbox);
 
@@ -64,6 +61,9 @@ export default function ReportSheet({ isOpen, onClose, lat, lng, onPickLocation 
         handleClose();
         return;
       }
+
+      let media_urls = [];
+      if (photoFile) media_urls = [await uploadPhoto(photoFile)];
 
       const result = await createIncident({ type: category.id, severity, description: description.trim() || undefined, lat, lng, media_urls });
       toast.success(`¡Listo! Folio: ${result.tracking_id}`, { duration: 5000 });
