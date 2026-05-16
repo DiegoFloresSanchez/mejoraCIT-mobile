@@ -329,7 +329,7 @@ export default function HomeScreen() {
 
       {/* Filter chips */}
       {!pickingLocation && !sheetOpen && !selected && (
-        <div className="absolute bottom-24 left-0 right-0 z-[1000] px-3">
+        <div className="absolute left-0 right-0 z-[1000] px-3" style={{ bottom: 'max(96px, calc(env(safe-area-inset-bottom) + 80px))' }}>
           <div className="flex gap-2 overflow-x-auto pb-1 pr-20" style={{ scrollbarWidth: 'none' }}>
             <button
               type="button"
@@ -393,7 +393,8 @@ export default function HomeScreen() {
       {!pickingLocation && (
         <button
           onClick={openSheet}
-          className={`absolute right-4 z-[1000] w-16 h-16 rounded-full bg-[#FF6900] flex items-center justify-center shadow-[0_8px_24px_rgba(255,105,0,0.55)] active:scale-95 transition-transform ${selected ? 'bottom-72' : 'bottom-10'}`}
+          className="absolute right-4 z-[1000] w-16 h-16 rounded-full bg-[#FF6900] flex items-center justify-center shadow-[0_8px_24px_rgba(255,105,0,0.55)] active:scale-95 transition-transform"
+          style={{ bottom: selected ? '18rem' : 'max(40px, calc(env(safe-area-inset-bottom) + 24px))' }}
           aria-label="Nuevo reporte"
         >
           <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
@@ -405,7 +406,8 @@ export default function HomeScreen() {
       {/* Locate button */}
       {!pickingLocation && (
         <button onClick={flyToUser} aria-label="Mi ubicación"
-          className={`absolute right-5 z-[1000] w-11 h-11 rounded-full bg-[#0E0E16] border border-[#1E1E2C] flex items-center justify-center shadow-md ${selected ? 'bottom-[22rem]' : 'bottom-[9.5rem]'}`}
+          className="absolute right-5 z-[1000] w-11 h-11 rounded-full bg-[#0E0E16] border border-[#1E1E2C] flex items-center justify-center shadow-md"
+          style={{ bottom: selected ? '22rem' : 'max(152px, calc(env(safe-area-inset-bottom) + 136px))' }}
         >
           <svg className="w-5 h-5 text-[#FF6900]" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>

@@ -26,7 +26,8 @@ export default function StatsScreen() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#09090F] px-4 pt-7 pb-10">
+    <div className="min-h-screen bg-[#09090F] px-4"
+      style={{ paddingTop: 'max(28px, env(safe-area-inset-top))', paddingBottom: 'max(40px, env(safe-area-inset-bottom))' }}>
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
         <button onClick={() => navigate('/')} aria-label="Volver"

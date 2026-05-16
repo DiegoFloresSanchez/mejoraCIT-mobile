@@ -106,7 +106,7 @@ export default function ReportSheet({ isOpen, onClose, lat, lng, onPickLocation 
           </div>
         ) : step === 1 ? (
           /* Step 1 — category grid */
-          <div className="px-4 pb-10 pt-2">
+          <div className="px-4 pt-2" style={{ paddingBottom: 'max(40px, env(safe-area-inset-bottom))' }}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-extrabold text-[#EDEDF0]">¿Qué está pasando?</h2>
               <button onClick={handleClose} className="w-8 h-8 rounded-xl bg-[#1A1A26] flex items-center justify-center text-[#52526E]" aria-label="Cerrar">
@@ -128,7 +128,7 @@ export default function ReportSheet({ isOpen, onClose, lat, lng, onPickLocation 
           </div>
         ) : (
           /* Step 2 — confirm + photo */
-          <div className="px-4 pb-10 pt-2 overflow-y-auto max-h-[85vh]">
+          <div className="px-4 pt-2 overflow-y-auto max-h-[85vh]" style={{ paddingBottom: 'max(40px, env(safe-area-inset-bottom))' }}>
             <div className="flex items-center gap-2 mb-4">
               <button onClick={() => { setStep(1); setPhoto(null); setPreview(null); }}
                 className="w-8 h-8 rounded-xl bg-[#1A1A26] flex items-center justify-center text-[#52526E]" aria-label="Atrás">

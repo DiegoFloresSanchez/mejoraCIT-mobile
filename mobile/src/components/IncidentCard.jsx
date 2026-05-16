@@ -70,7 +70,8 @@ export default function IncidentCard({ incident: sel, hasVoted, onVote, onClose 
   };
 
   return (
-    <div className="absolute bottom-6 left-3 right-3 z-[1000] bg-[#0E0E16] border border-[#1E1E2C] rounded-3xl shadow-[0_-8px_40px_rgba(0,0,0,0.6)] overflow-hidden max-h-[80vh] overflow-y-auto">
+    <div className="absolute left-3 right-3 z-[1000] bg-[#0E0E16] border border-[#1E1E2C] rounded-3xl shadow-[0_-8px_40px_rgba(0,0,0,0.6)] overflow-hidden max-h-[80vh] overflow-y-auto"
+      style={{ bottom: 'max(24px, calc(env(safe-area-inset-bottom) + 12px))' }}>
 
       {firstPhoto && (
         <img src={firstPhoto} alt="Foto del incidente" className="w-full h-36 object-cover" />

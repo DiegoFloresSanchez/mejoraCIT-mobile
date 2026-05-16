@@ -26,7 +26,8 @@ export default function SignupScreen() {
   const iconLock = <svg className="w-4 h-4 text-[#52526E] mr-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>;
 
   return (
-    <div className="min-h-screen bg-[#09090F] px-6 py-12">
+    <div className="min-h-screen bg-[#09090F] px-6 overflow-y-auto"
+      style={{ paddingTop: 'max(48px, env(safe-area-inset-top))', paddingBottom: 'max(48px, env(safe-area-inset-bottom))' }}>
       <h1 className="text-3xl font-extrabold text-[#EDEDF0] tracking-tight mb-2">Crea tu cuenta</h1>
       <p className="text-sm text-[#52526E] mb-9">Registra reportes y sigue el estado de tus folios</p>
       {error && <p className="text-red-400 text-sm mb-4">{error}</p>}

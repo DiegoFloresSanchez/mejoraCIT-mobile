@@ -26,7 +26,8 @@ export default function LoginScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090F] flex flex-col justify-center px-6 py-12">
+    <div className="min-h-screen bg-[#09090F] flex flex-col justify-center px-6 overflow-y-auto"
+      style={{ paddingTop: 'max(48px, env(safe-area-inset-top))', paddingBottom: 'max(48px, env(safe-area-inset-bottom))' }}>
       {/* Brand */}
       <div className="flex flex-col items-center mb-12">
         <div className="w-20 h-20 rounded-3xl bg-[#FF6900] flex items-center justify-center mb-5 shadow-[0_10px_40px_rgba(255,105,0,0.45)]">
