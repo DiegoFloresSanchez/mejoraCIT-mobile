@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import IncidentCard from '../components/IncidentCard';
 import ReportSheet  from '../components/ReportSheet';
 import usePWAInstall from '../hooks/usePWAInstall';
+import { subscribeToPush } from '../hooks/usePushNotifications';
 
 const CAT = {
   pothole:  { name: 'Bache',      color: '#EF4444' },
@@ -130,6 +131,14 @@ export default function HomeScreen() {
     es.onerror   = () => es.close();
     return () => es.close();
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/app/push-sw.js').catch(console.error);
+    }
+    subscribeToPush().catch(console.error);
+  }, [user]);
 
   const flyToUser = () => {
     navigator.geolocation?.getCurrentPosition(pos => {
