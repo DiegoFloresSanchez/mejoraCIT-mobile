@@ -125,6 +125,18 @@ export default function HomeScreen() {
   );
   const [showHeatmap, setShowHeatmap] = useState(false);
   const { showBanner: showInstallBanner, install: installPWA, dismiss: dismissInstall } = usePWAInstall();
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  useEffect(() => {
+    const goOnline  = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener('online',  goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online',  goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
 
   useEffect(() => {
     listIncidents().then(setIncidents).catch(console.error);
@@ -148,9 +160,6 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (!user) return;
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/app/push-sw.js').catch(console.error);
-    }
     subscribeToPush().catch(console.error);
   }, [user]);
 
@@ -203,6 +212,12 @@ export default function HomeScreen() {
 
   return (
     <div className="relative w-full h-screen bg-[#09090F]">
+      {/* Offline banner */}
+      {!isOnline && (
+        <div className="absolute top-0 left-0 right-0 z-[2500] bg-amber-900/95 text-amber-200 text-xs font-semibold text-center py-2 px-4">
+          Sin conexión — datos pueden no estar actualizados
+        </div>
+      )}
       <MapContainer
         center={[19.0413, -98.2062]}
         zoom={13}

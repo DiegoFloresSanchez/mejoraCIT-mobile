@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createIncident } from '../api/incidents';
 import { uploadPhoto }    from '../api/storage';
 import toast              from 'react-hot-toast';
+import { get as idbGet, set as idbSet } from 'idb-keyval';
 
 // 'other' and 'flood' are valid backend types but not offered to citizens.
 const CATEGORIES = [
@@ -38,6 +39,32 @@ export default function ReportSheet({ isOpen, onClose, lat, lng, onPickLocation 
     try {
       let media_urls = [];
       if (photoFile) media_urls = [await uploadPhoto(photoFile)];
+
+      if (!navigator.onLine) {
+        const token = localStorage.getItem('token') ?? sessionStorage.getItem('token');
+        const outbox = (await idbGet('report-outbox')) ?? [];
+        outbox.push({
+          _id: Date.now().toString(),
+          _token: token,
+          type: category.id,
+          severity,
+          description: description.trim() || undefined,
+          lat,
+          lng,
+          media_urls,
+        });
+        await idbSet('report-outbox', outbox);
+
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.ready;
+          if ('sync' in reg) await reg.sync.register('outbox-sync').catch(() => {});
+        }
+
+        toast('Sin conexión — tu reporte se enviará automáticamente', { icon: '📶', duration: 5000 });
+        handleClose();
+        return;
+      }
+
       const result = await createIncident({ type: category.id, severity, description: description.trim() || undefined, lat, lng, media_urls });
       toast.success(`¡Listo! Folio: ${result.tracking_id}`, { duration: 5000 });
       handleClose();
