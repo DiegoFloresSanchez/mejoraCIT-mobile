@@ -20,15 +20,15 @@ export default function ReportSheet({ isOpen, onClose, lat, lng, onPickLocation 
   const [loading, setLoading]   = useState(false);
   const [error, setError]       = useState('');
 
-  const reset = () => { setStep(1); setCategory(null); setPhoto(null); setPreview(null); setError(''); };
+  const reset = () => { setStep(1); setCategory(null); setPhoto(null); setPreview(null); setError(''); setLoading(false); };
 
   const handleClose = () => { reset(); onClose(); };
 
   const handlePhoto = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPreview(prev => { if (prev) URL.revokeObjectURL(prev); return URL.createObjectURL(file); });
     setPhoto(file);
-    setPreview(URL.createObjectURL(file));
   };
 
   const handleSubmit = async () => {
