@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
+import 'leaflet.markercluster';
 import toast from 'react-hot-toast';
 import { listIncidents, voteIncident } from '../api/incidents';
 import { useAuth } from '../context/AuthContext';
@@ -30,6 +31,39 @@ const makeIcon = (color) => {
   }
   return _iconCache[color];
 };
+
+function ClusteredMarkers({ incidents, onSelect, pickingLocation }) {
+  const map = useMap();
+
+  useEffect(() => {
+    const cluster = L.markerClusterGroup({
+      showCoverageOnHover: false,
+      maxClusterRadius: 50,
+      iconCreateFunction: (c) => L.divIcon({
+        html: `<div style="width:36px;height:36px;border-radius:50%;background:#FF6900;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:bold;border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.5)">${c.getChildCount()}</div>`,
+        className: '',
+        iconSize: [36, 36],
+        iconAnchor: [18, 18],
+      }),
+    });
+
+    incidents.forEach(inc => {
+      const marker = L.marker([inc.lat, inc.lng], {
+        icon: makeIcon((CAT[inc.type] || CAT.other).color),
+      });
+      marker.on('click', (e) => {
+        e.originalEvent.stopPropagation();
+        if (!pickingLocation) onSelect(inc);
+      });
+      cluster.addLayer(marker);
+    });
+
+    map.addLayer(cluster);
+    return () => { map.removeLayer(cluster); };
+  }, [incidents, map, onSelect, pickingLocation]);
+
+  return null;
+}
 
 // pickingLocation: when true, next map click sets the report pin
 function MapClickHandler({ onMapClick, onPickPin, pickingLocation }) {
@@ -158,14 +192,11 @@ export default function HomeScreen() {
           onPickPin={handlePinPicked}
           pickingLocation={pickingLocation}
         />
-        {incidents.map(inc => (
-          <Marker
-            key={inc.id}
-            position={[inc.lat, inc.lng]}
-            icon={makeIcon((CAT[inc.type] || CAT.other).color)}
-            eventHandlers={{ click: (e) => { e.originalEvent.stopPropagation(); if (!pickingLocation) setSelected(inc); } }}
-          />
-        ))}
+        <ClusteredMarkers
+          incidents={incidents}
+          onSelect={setSelected}
+          pickingLocation={pickingLocation}
+        />
         {/* Pin shown while picking report location */}
         {pickingLocation && reportLat && (
           <Marker position={[reportLat, reportLng]} icon={PIN_ICON} />
