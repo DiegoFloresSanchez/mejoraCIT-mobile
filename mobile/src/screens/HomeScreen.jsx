@@ -8,6 +8,7 @@ import { listIncidents, voteIncident } from '../api/incidents';
 import { useAuth } from '../context/AuthContext';
 import IncidentCard from '../components/IncidentCard';
 import ReportSheet  from '../components/ReportSheet';
+import OnboardingOverlay from '../components/OnboardingOverlay';
 import usePWAInstall from '../hooks/usePWAInstall';
 import { subscribeToPush } from '../hooks/usePushNotifications';
 
@@ -360,6 +361,7 @@ export default function HomeScreen() {
         lng={reportLng}
         onPickLocation={handlePickLocation}
       />
+      <OnboardingOverlay />
     </div>
   );
 }
