@@ -116,8 +116,8 @@ export default function MyReportsScreen() {
           const firstPhoto = Array.isArray(r.media_urls) && r.media_urls.length > 0 ? r.media_urls[0] : null;
           const isPending = r.status === 'pending';
           return (
-            <div key={r.id} className="bg-[#0E0E16] border border-[#1A1A26] rounded-2xl overflow-hidden relative">
-              {firstPhoto && <img src={firstPhoto} alt="Foto del reporte" className="w-full h-32 object-cover" />}
+            <div key={r.id} className="bg-[#0E0E16] border border-[#1A1A26] rounded-2xl relative">
+              {firstPhoto && <img src={firstPhoto} alt="Foto del reporte" className="w-full h-32 object-cover rounded-t-2xl" />}
               <div className="p-4">
                 <div className="flex items-center justify-between mb-2">
                   <span className="px-3 py-1 rounded-full text-xs font-bold"
