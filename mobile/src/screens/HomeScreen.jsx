@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { listIncidents, voteIncident } from '../api/incidents';
 import { useAuth } from '../context/AuthContext';
+import IncidentCard from '../components/IncidentCard';
 
 const CAT = {
   pothole:  { name: 'Bache',      color: '#EF4444' },
@@ -84,10 +85,7 @@ export default function HomeScreen() {
     } catch { alert('No se pudo registrar el voto.'); }
   };
 
-  const sel      = selected;
-  const cat      = sel ? (CAT[sel.type]     || CAT.other)  : null;
-  const sev      = sel ? (SEV[sel.severity] || SEV.medium) : null;
-  const hasVoted = sel ? votedIds.includes(sel.id)         : false;
+  const hasVoted = selected ? votedIds.includes(selected.id) : false;
 
   return (
     <div className="relative w-full h-screen bg-[#09090F]">
@@ -118,7 +116,7 @@ export default function HomeScreen() {
       {/* FAB + */}
       <button
         onClick={() => navigate('/report')}
-        className={`absolute right-4 z-[1000] w-16 h-16 rounded-full bg-[#FF6900] flex items-center justify-center shadow-[0_8px_24px_rgba(255,105,0,0.55)] active:scale-95 transition-transform ${sel ? 'bottom-72' : 'bottom-10'}`}
+        className={`absolute right-4 z-[1000] w-16 h-16 rounded-full bg-[#FF6900] flex items-center justify-center shadow-[0_8px_24px_rgba(255,105,0,0.55)] active:scale-95 transition-transform ${selected ? 'bottom-72' : 'bottom-10'}`}
         aria-label="Nuevo reporte"
       >
         <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
@@ -128,7 +126,7 @@ export default function HomeScreen() {
 
       {/* Locate button */}
       <button onClick={flyToUser} aria-label="Mi ubicación"
-        className={`absolute right-5 z-[1000] w-11 h-11 rounded-full bg-[#0E0E16] border border-[#1E1E2C] flex items-center justify-center shadow-md ${sel ? 'bottom-[22rem]' : 'bottom-[7rem]'}`}
+        className={`absolute right-5 z-[1000] w-11 h-11 rounded-full bg-[#0E0E16] border border-[#1E1E2C] flex items-center justify-center shadow-md ${selected ? 'bottom-[22rem]' : 'bottom-[7rem]'}`}
       >
         <svg className="w-5 h-5 text-[#FF6900]" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
@@ -143,40 +141,12 @@ export default function HomeScreen() {
         }
       </div>
 
-      {/* Incident detail card */}
-      {sel && cat && (
-        <div className="absolute bottom-6 left-3 right-3 z-[1000] bg-[#0E0E16] border border-[#1E1E2C] rounded-3xl p-4 shadow-[0_-8px_40px_rgba(0,0,0,0.6)]">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full text-xs font-bold" style={{ backgroundColor: cat.color + '20', color: cat.color }}>{cat.name}</span>
-              {sev && <span className="px-2 py-1 rounded-lg text-[10px] font-bold" style={{ backgroundColor: sev.color + '20', color: sev.color }}>{sev.label}</span>}
-            </div>
-            <button onClick={() => setSelected(null)} aria-label="Cerrar"
-              className="w-7 h-7 rounded-lg bg-[#1A1A26] flex items-center justify-center text-[#52526E]">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" d="M6 18 18 6M6 6l12 12"/></svg>
-            </button>
-          </div>
-          <p className="text-[#8888A0] text-sm leading-5 mb-3 line-clamp-2">{sel.description}</p>
-          <div className="h-px bg-[#1A1A26] mb-3" />
-          <div className="flex gap-2">
-            {[
-              { type: 'up',   label: 'Sigue',  count: sel.upvotes   ?? 0, color: '#22C55E' },
-              { type: 'down', label: 'Ya no',  count: sel.downvotes ?? 0, color: '#EF4444' },
-            ].map(v => (
-              <button key={v.type} onClick={() => handleVote(sel.id, v.type)} disabled={hasVoted}
-                aria-label={`${v.label}: ${v.count} votos`}
-                className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl border text-sm font-bold disabled:opacity-40"
-                style={{ borderColor: v.color + '30', backgroundColor: v.color + '0E', color: hasVoted ? '#3A3A50' : v.color }}>
-                {v.type === 'up'
-                  ? <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14z"/><path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
-                  : <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10z"/><path d="M17 2h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"/></svg>
-                }
-                {v.label} · {v.count}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
+      <IncidentCard
+        incident={selected}
+        hasVoted={hasVoted}
+        onVote={handleVote}
+        onClose={() => setSelected(null)}
+      />
     </div>
   );
 }
