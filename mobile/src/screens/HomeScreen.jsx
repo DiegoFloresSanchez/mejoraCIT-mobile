@@ -150,6 +150,20 @@ export default function HomeScreen() {
     return () => { mounted = false; };
   }, []);
 
+  // Force Leaflet to recalculate tile grid after mount and on resize/orientation change.
+  // Without this, the map measures 0px height when loaded from SW cache and goes black.
+  useEffect(() => {
+    const invalidate = () => mapRef.current?.invalidateSize();
+    const timer = setTimeout(invalidate, 200);
+    window.addEventListener('resize', invalidate);
+    window.addEventListener('orientationchange', invalidate);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', invalidate);
+      window.removeEventListener('orientationchange', invalidate);
+    };
+  }, []);
+
   useEffect(() => {
     const BASE = import.meta.env.VITE_API_BASE ?? '';
     const es = new EventSource(`${BASE}/api/sse`);
