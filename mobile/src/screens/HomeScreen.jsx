@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
+import toast from 'react-hot-toast';
 import { listIncidents, voteIncident } from '../api/incidents';
 import { useAuth } from '../context/AuthContext';
 import IncidentCard from '../components/IncidentCard';
@@ -76,7 +77,10 @@ export default function HomeScreen() {
   };
 
   const handleVote = async (id, voteType) => {
-    if (votedIds.includes(id)) { alert('Ya participaste en este reporte.'); return; }
+    if (votedIds.includes(id)) {
+      toast('Ya participaste en este reporte.', { icon: '👋' });
+      return;
+    }
     try {
       const updated = await voteIncident(id, voteType);
       const next = [...votedIds, id];
@@ -84,7 +88,10 @@ export default function HomeScreen() {
       localStorage.setItem('votedIds', JSON.stringify(next));
       setIncidents(prev => prev.map(i => i.id === id ? { ...i, ...updated } : i));
       setSelected(prev => prev?.id === id ? { ...prev, ...updated } : prev);
-    } catch { alert('No se pudo registrar el voto.'); }
+      toast.success(voteType === 'up' ? '¡Confirmado, sigue ahí!' : 'Gracias por reportar');
+    } catch {
+      toast.error('No se pudo registrar el voto.');
+    }
   };
 
   const hasVoted = selected ? votedIds.includes(selected.id) : false;
