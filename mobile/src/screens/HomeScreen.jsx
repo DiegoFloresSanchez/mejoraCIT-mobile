@@ -211,7 +211,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <div className="relative w-full h-screen bg-[#09090F]">
+    <div className="relative w-full bg-[#09090F]" style={{ height: '100dvh' }}>
       {/* Offline banner */}
       {!isOnline && (
         <div className="absolute top-0 left-0 right-0 z-[2500] bg-amber-900/95 text-amber-200 text-xs font-semibold text-center py-2 px-4">
