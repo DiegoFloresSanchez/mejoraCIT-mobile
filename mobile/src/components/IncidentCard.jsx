@@ -44,9 +44,9 @@ export default function IncidentCard({ incident: sel, hasVoted, onVote, onClose 
 
   useEffect(() => {
     if (commentsOpen && sel) {
-      listComments(sel.id).then(setComments).catch(console.error);
+      listComments(sel.id).then(setComments).catch(() => toast.error('No se pudieron cargar los comentarios.'));
     }
-  }, [commentsOpen, sel]);
+  }, [commentsOpen, sel?.id]);
 
   if (!sel) return null;
 
@@ -70,7 +70,7 @@ export default function IncidentCard({ incident: sel, hasVoted, onVote, onClose 
   };
 
   return (
-    <div className="absolute bottom-6 left-3 right-3 z-[1000] bg-[#0E0E16] border border-[#1E1E2C] rounded-3xl shadow-[0_-8px_40px_rgba(0,0,0,0.6)] overflow-hidden">
+    <div className="absolute bottom-6 left-3 right-3 z-[1000] bg-[#0E0E16] border border-[#1E1E2C] rounded-3xl shadow-[0_-8px_40px_rgba(0,0,0,0.6)] overflow-hidden max-h-[80vh] overflow-y-auto">
 
       {firstPhoto && (
         <img src={firstPhoto} alt="Foto del incidente" className="w-full h-36 object-cover" />
