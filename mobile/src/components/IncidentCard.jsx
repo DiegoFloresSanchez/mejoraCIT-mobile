@@ -16,6 +16,7 @@ const SEV = {
 };
 
 function timeAgo(isoString) {
+  if (!isoString) return 'fecha desconocida';
   const diff = (Date.now() - new Date(isoString)) / 1000;
   if (diff < 60)   return 'hace un momento';
   if (diff < 3600) return `hace ${Math.floor(diff / 60)} min`;

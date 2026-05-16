@@ -16,13 +16,6 @@ const CAT = {
   flood:    { name: 'Inundación', color: '#60A5FA' },
 };
 
-const SEV = {
-  low:      { label: 'Bajo',    color: '#22C55E' },
-  medium:   { label: 'Medio',   color: '#F59E0B' },
-  high:     { label: 'Alto',    color: '#EF4444' },
-  critical: { label: 'Crítico', color: '#8B5CF6' },
-};
-
 const _iconCache = {};
 const makeIcon = (color) => {
   if (!_iconCache[color]) {
