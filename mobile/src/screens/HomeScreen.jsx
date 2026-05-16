@@ -60,6 +60,15 @@ export default function HomeScreen() {
     return () => { mounted = false; };
   }, []);
 
+  // SSE auto-refresh map when new incidents arrive
+  useEffect(() => {
+    const BASE = import.meta.env.VITE_API_BASE ?? '';
+    const es = new EventSource(`${BASE}/api/sse`);
+    es.onmessage = () => { listIncidents().then(setIncidents).catch(console.error); };
+    es.onerror   = () => es.close();
+    return () => es.close();
+  }, []);
+
   const flyToUser = () => {
     navigator.geolocation?.getCurrentPosition(pos => {
       mapRef.current?.flyTo([pos.coords.latitude, pos.coords.longitude], 15, { duration: 1 });
