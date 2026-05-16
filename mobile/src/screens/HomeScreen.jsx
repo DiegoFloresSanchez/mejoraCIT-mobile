@@ -105,6 +105,9 @@ export default function HomeScreen() {
   const [reportLat, setReportLat]             = useState(null);
   const [reportLng, setReportLng]             = useState(null);
   const [pickingLocation, setPickingLocation] = useState(false);
+  const [activeFilters, setActiveFilters] = useState(
+    () => new Set(['pothole', 'crime', 'garbage', 'accident', 'lighting', 'other', 'flood'])
+  );
 
   useEffect(() => {
     listIncidents().then(setIncidents).catch(console.error);
@@ -157,6 +160,7 @@ export default function HomeScreen() {
   };
 
   const hasVoted = selected ? votedIds.includes(selected.id) : false;
+  const filteredIncidents = incidents.filter(i => activeFilters.has(i.type));
 
   // When user taps "Cambiar" in the sheet, enter picking mode
   const handlePickLocation = () => {
@@ -193,7 +197,7 @@ export default function HomeScreen() {
           pickingLocation={pickingLocation}
         />
         <ClusteredMarkers
-          incidents={incidents}
+          incidents={filteredIncidents}
           onSelect={setSelected}
           pickingLocation={pickingLocation}
         />
@@ -227,6 +231,44 @@ export default function HomeScreen() {
         </div>
       )}
 
+      {/* Filter chips */}
+      {!pickingLocation && !sheetOpen && !selected && (
+        <div className="absolute bottom-24 left-0 right-0 z-[1000] px-3">
+          <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
+            <button
+              type="button"
+              onClick={() => setActiveFilters(new Set(['pothole', 'crime', 'garbage', 'accident', 'lighting', 'other', 'flood']))}
+              className="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border border-[#1E1E2C] bg-[#0E0E16] text-[#52526E]">
+              Todos
+            </button>
+            {[
+              { id: 'pothole',  name: 'Bache',     color: '#EF4444' },
+              { id: 'crime',    name: 'Policía',   color: '#3B82F6' },
+              { id: 'garbage',  name: 'Basura',    color: '#6B7280' },
+              { id: 'accident', name: 'Accidente', color: '#F59E0B' },
+              { id: 'lighting', name: 'Luminaria', color: '#EAB308' },
+              { id: 'other',    name: 'Otro',      color: '#8B5CF6' },
+            ].map(f => {
+              const active = activeFilters.has(f.id);
+              return (
+                <button key={f.id} type="button"
+                  onClick={() => setActiveFilters(prev => {
+                    const next = new Set(prev);
+                    if (next.has(f.id)) next.delete(f.id); else next.add(f.id);
+                    return next;
+                  })}
+                  className="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors"
+                  style={active
+                    ? { backgroundColor: f.color + '20', borderColor: f.color, color: f.color }
+                    : { backgroundColor: '#0E0E16', borderColor: '#1E1E2C', color: '#52526E' }}>
+                  {f.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* FAB */}
       {!pickingLocation && (
         <button
@@ -243,7 +285,7 @@ export default function HomeScreen() {
       {/* Locate button */}
       {!pickingLocation && (
         <button onClick={flyToUser} aria-label="Mi ubicación"
-          className={`absolute right-5 z-[1000] w-11 h-11 rounded-full bg-[#0E0E16] border border-[#1E1E2C] flex items-center justify-center shadow-md ${selected ? 'bottom-[22rem]' : 'bottom-[7rem]'}`}
+          className={`absolute right-5 z-[1000] w-11 h-11 rounded-full bg-[#0E0E16] border border-[#1E1E2C] flex items-center justify-center shadow-md ${selected ? 'bottom-[22rem]' : 'bottom-[9.5rem]'}`}
         >
           <svg className="w-5 h-5 text-[#FF6900]" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
