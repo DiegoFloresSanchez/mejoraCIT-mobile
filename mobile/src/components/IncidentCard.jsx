@@ -1,3 +1,8 @@
+import { useState, useEffect } from 'react';
+import { listComments, addComment } from '../api/incidents';
+import { useAuth } from '../context/AuthContext';
+import toast from 'react-hot-toast';
+
 const CAT = {
   pothole:  { name: 'Bache',      color: '#EF4444' },
   crime:    { name: 'Policía',    color: '#3B82F6' },
@@ -16,32 +21,59 @@ const SEV = {
 };
 
 function timeAgo(isoString) {
-  if (!isoString) return 'fecha desconocida';
+  if (!isoString) return '';
   const diff = (Date.now() - new Date(isoString)) / 1000;
-  if (diff < 60)   return 'hace un momento';
-  if (diff < 3600) return `hace ${Math.floor(diff / 60)} min`;
+  if (diff < 60)    return 'hace un momento';
+  if (diff < 3600)  return `hace ${Math.floor(diff / 60)} min`;
   if (diff < 86400) return `hace ${Math.floor(diff / 3600)} h`;
   return `hace ${Math.floor(diff / 86400)} d`;
 }
 
 export default function IncidentCard({ incident: sel, hasVoted, onVote, onClose }) {
+  const { user } = useAuth();
+  const [comments, setComments]         = useState([]);
+  const [commentText, setCommentText]   = useState('');
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [posting, setPosting]           = useState(false);
+
+  useEffect(() => {
+    setComments([]);
+    setCommentText('');
+    setCommentsOpen(false);
+  }, [sel?.id]);
+
+  useEffect(() => {
+    if (commentsOpen && sel) {
+      listComments(sel.id).then(setComments).catch(console.error);
+    }
+  }, [commentsOpen, sel]);
+
   if (!sel) return null;
+
   const cat = CAT[sel.type] || CAT.other;
   const sev = SEV[sel.severity] || SEV.medium;
   const firstPhoto = Array.isArray(sel.media_urls) && sel.media_urls.length > 0
-    ? sel.media_urls[0]
-    : null;
+    ? sel.media_urls[0] : null;
+
+  const handleComment = async () => {
+    if (!commentText.trim()) return;
+    setPosting(true);
+    try {
+      const c = await addComment(sel.id, commentText.trim());
+      setComments(prev => [c, ...prev]);
+      setCommentText('');
+    } catch {
+      toast.error('No se pudo publicar el comentario.');
+    } finally {
+      setPosting(false);
+    }
+  };
 
   return (
     <div className="absolute bottom-6 left-3 right-3 z-[1000] bg-[#0E0E16] border border-[#1E1E2C] rounded-3xl shadow-[0_-8px_40px_rgba(0,0,0,0.6)] overflow-hidden">
 
-      {/* Photo strip */}
       {firstPhoto && (
-        <img
-          src={firstPhoto}
-          alt="Foto del incidente"
-          className="w-full h-36 object-cover"
-        />
+        <img src={firstPhoto} alt="Foto del incidente" className="w-full h-36 object-cover" />
       )}
 
       <div className="p-4">
@@ -76,7 +108,6 @@ export default function IncidentCard({ incident: sel, hasVoted, onVote, onClose 
           )}
         </div>
 
-        {/* Description */}
         {sel.description && (
           <p className="text-[#8888A0] text-sm leading-5 mb-3 line-clamp-2">{sel.description}</p>
         )}
@@ -84,10 +115,10 @@ export default function IncidentCard({ incident: sel, hasVoted, onVote, onClose 
         <div className="h-px bg-[#1A1A26] mb-3" />
 
         {/* Vote buttons */}
-        <div className="flex gap-2">
+        <div className="flex gap-2 mb-3">
           {[
-            { type: 'up',   label: '¿Sigue ahí?',  count: sel.upvotes   ?? 0, color: '#22C55E' },
-            { type: 'down', label: 'Ya no está',    count: sel.downvotes ?? 0, color: '#EF4444' },
+            { type: 'up',   label: '¿Sigue ahí?', count: sel.upvotes   ?? 0, color: '#22C55E' },
+            { type: 'down', label: 'Ya no está',   count: sel.downvotes ?? 0, color: '#EF4444' },
           ].map(v => (
             <button key={v.type} onClick={() => onVote(sel.id, v.type)} disabled={hasVoted}
               aria-label={`${v.label}: ${v.count} votos`}
@@ -101,6 +132,57 @@ export default function IncidentCard({ incident: sel, hasVoted, onVote, onClose 
             </button>
           ))}
         </div>
+
+        {/* Comments toggle */}
+        <button onClick={() => setCommentsOpen(o => !o)} type="button"
+          className="w-full flex items-center justify-between text-[#52526E] text-xs font-semibold py-2 border-t border-[#1A1A26]">
+          <span>Comentarios {comments.length > 0 ? `(${comments.length})` : ''}</span>
+          <svg className={`w-4 h-4 transition-transform ${commentsOpen ? 'rotate-180' : ''}`}
+            fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="m19 9-7 7-7-7"/>
+          </svg>
+        </button>
+
+        {commentsOpen && (
+          <div className="mt-2">
+            {user && (
+              <div className="flex gap-2 mb-3">
+                <input
+                  value={commentText}
+                  onChange={e => setCommentText(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && handleComment()}
+                  maxLength={300}
+                  placeholder="Añadir comentario..."
+                  className="flex-1 bg-[#09090F] border border-[#1A1A26] rounded-xl px-3 py-2 text-xs text-[#EDEDF0] placeholder-[#3A3A50] focus:outline-none focus:border-[#FF6900]"
+                />
+                <button onClick={handleComment} disabled={posting || !commentText.trim()} type="button"
+                  className="px-3 py-2 bg-[#FF6900] text-white text-xs font-bold rounded-xl disabled:opacity-40 shrink-0">
+                  {posting ? '...' : 'OK'}
+                </button>
+              </div>
+            )}
+            {!user && (
+              <p className="text-[#3A3A50] text-xs text-center py-2 mb-2">Inicia sesión para comentar</p>
+            )}
+            {comments.length === 0
+              ? <p className="text-[#3A3A50] text-xs text-center py-3">Sin comentarios aún</p>
+              : comments.map(c => (
+                  <div key={c.id} className="flex gap-2 mb-2.5">
+                    <div className="w-6 h-6 rounded-full bg-[#1A1A26] flex items-center justify-center text-[10px] font-bold text-[#52526E] shrink-0 mt-0.5">
+                      {(c.username ?? '?')[0].toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 mb-0.5">
+                        <span className="text-[#52526E] text-[10px] font-bold truncate">{c.username}</span>
+                        <span className="text-[#2A2A38] text-[10px]">{timeAgo(c.created_at)}</span>
+                      </div>
+                      <p className="text-[#8888A0] text-xs leading-relaxed">{c.body}</p>
+                    </div>
+                  </div>
+                ))
+            }
+          </div>
+        )}
       </div>
     </div>
   );
