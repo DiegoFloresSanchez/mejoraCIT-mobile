@@ -35,6 +35,7 @@ export default function ReportScreen() {
   const [photoPreview, setPreview]= useState(null);
   const [loading, setLoading]     = useState(false);
   const [error, setError]         = useState('');
+  const [success, setSuccess]     = useState(null); // { folio: 'MC-XXXX' }
   const usingFallbackLocation = !state?.lat;
 
   const handlePhotoChange = (e) => {
@@ -49,8 +50,8 @@ export default function ReportScreen() {
     try {
       let media_urls = [];
       if (photoFile) media_urls = [await uploadPhoto(photoFile)];
-      await createIncident({ type: category.id, lat, lng, media_urls });
-      navigate('/');
+      const result = await createIncident({ type: category.id, lat, lng, media_urls });
+      setSuccess({ folio: result.tracking_id });
     } catch (err) {
       setError(err.response?.data?.error ?? err.message ?? 'Error al enviar. Intenta de nuevo.');
       setLoading(false);
@@ -61,6 +62,25 @@ export default function ReportScreen() {
     <div className="min-h-screen bg-[#09090F] flex flex-col items-center justify-center gap-4">
       <span className="w-10 h-10 border-4 border-[#FF6900] border-t-transparent rounded-full animate-spin" />
       <p className="text-[#52526E] text-sm">Enviando reporte...</p>
+    </div>
+  );
+
+  if (success) return (
+    <div className="min-h-screen bg-[#09090F] flex flex-col items-center justify-center gap-5 px-6">
+      <div className="w-20 h-20 rounded-full bg-[#FF6900]/10 flex items-center justify-center">
+        <svg className="w-10 h-10 text-[#FF6900]" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5"/>
+        </svg>
+      </div>
+      <div className="text-center">
+        <h2 className="text-2xl font-extrabold text-[#EDEDF0] mb-2">¡Reporte enviado!</h2>
+        <p className="text-[#52526E] text-sm mb-1">Tu reporte ha sido registrado con el folio:</p>
+        <p className="text-[#FF6900] font-mono font-bold text-xl tracking-widest">{success.folio}</p>
+      </div>
+      <button onClick={() => navigate('/')} type="button"
+        className="w-full max-w-xs h-14 bg-[#FF6900] rounded-2xl font-bold text-white text-base shadow-[0_6px_24px_rgba(255,105,0,0.4)] active:scale-[0.98] transition-transform">
+        Volver al mapa
+      </button>
     </div>
   );
 
