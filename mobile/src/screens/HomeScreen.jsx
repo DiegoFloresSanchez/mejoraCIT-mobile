@@ -274,14 +274,12 @@ export default function HomeScreen() {
       {/* PWA install banner */}
       {showInstallBanner && !sheetOpen && !selected && !pickingLocation && (
         <div className="absolute bottom-[13.5rem] left-3 right-3 z-[1000] flex items-center gap-3 bg-[#0E0E16] border border-[#1E1E2C] rounded-2xl px-4 py-3 shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
-          <div className="w-10 h-10 rounded-xl bg-[#FF6900]/10 flex items-center justify-center shrink-0">
-            <svg className="w-5 h-5 text-[#FF6900]" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/>
-            </svg>
+          <div className="w-10 h-10 rounded-xl overflow-hidden shrink-0">
+            <img src="/icons/icon-192.png" alt="MejoraCIT" className="w-full h-full object-cover" />
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-[#EDEDF0] text-sm font-bold leading-tight">Instalar MejoraCIT</p>
-            <p className="text-[#52526E] text-xs">Acceso rápido desde tu pantalla de inicio</p>
+            <p className="text-[#52526E] text-xs">para acceso rápido desde tu inicio</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button onClick={installPWA} type="button"
